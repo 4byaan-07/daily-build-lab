@@ -1,0 +1,41 @@
+<div align="center">
+
+# 🌙 Daily Build Lab
+
+### One small project, built every night. Approved every lunch. Shipped every day.
+
+![Daily builds](https://img.shields.io/badge/builds-daily-1463D8?style=for-the-badge)
+![Streak](https://github-readme-streak-stats.herokuapp.com/?user=4byaan-07&hide_border=true&background=FFF8EC&ring=1463D8&fire=FFB020&currStreakLabel=1463D8)
+
+</div>
+
+I'm **Abyaan Basit**, a first-semester **BS Cyber Security student at AIOU, Islamabad** 🇵🇰, learning by building.
+Every night a new mini game, web app, or Android utility is researched and built; every lunch I review and approve it before it lands here. About twice a week, the "build" is instead a contribution to someone else's open-source project.
+
+**The rules:**
+- ✅ Small but finished — working core, tested, no placeholder screens
+- 📸 Every build ships with screenshots and its own README
+- 🔀 Every build lands through a pull request
+- 🎓 When a build grows big enough, it graduates to its own standalone repo
+- 🚫 No fake commits — the green boxes are real work
+
+## 🗂️ Builds
+
+| # | Date | Build | Type | What it does |
+|---|---|---|---|---|
+| — | — | *First build lands 25 Dec 2026* | — | — |
+
+## 🏆 Graduated projects
+
+Bigger builds that earned their own repo live on my profile: [github.com/4byaan-07](https://github.com/4byaan-07)
+— including ♿ [Access-Mate](https://github.com/4byaan-07/Access-Mate), 📦 [Curior-Deliver](https://github.com/4byaan-07/Curior-Deliver), and 🌙 [Night-light-app](https://github.com/4byaan-07/Night-light-app).
+
+## 📫 Connect
+
+🌐 [Portfolio](https://zer0-day.ai.studio) · 💼 [LinkedIn](https://linkedin.com/in/4byaan) · 🐙 [GitHub profile](https://github.com/4byaan-07)
+
+<div align="center">
+
+*Built by Abyaan Basit with AI assistance while learning. Discipline > motivation.*
+
+</div>
