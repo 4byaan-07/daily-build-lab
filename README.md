@@ -23,7 +23,7 @@ Every night a new mini game, web app, or Android utility is researched and built
 
 | # | Date | Build | Type | What it does |
 |---|---|---|---|---|
-| 1 | 25 Dec 2026 | 🏍️ [Parcel Phadda](2026-12-25-parcel-phadda/) | 3D game + Android APK | Scooter delivery race vs 3 rivals — golden-hour city, controller touch controls, 60 FPS adaptive quality |
+| 1 | 25 Dec 2026 | 🏍️ [Parcel Phadda](2026-12-25-parcel-phadda/) | 3D game + Android APK | Scooter delivery race vs 3 rivals — V8 graphics update: reflective canal water, god rays, petals, 60 FPS adaptive quality |
 
 ## 🏆 Graduated projects
 
