@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LinkLens — See where a link really goes</title>
+<meta name="description" content="A private, offline phishing-link inspector and spot-the-phish trainer. Paste a suspicious link and learn to read its real domain before you click.">
+<style>
+:root{
+  --cream:#fff8ec; --paper:#fffdf7; --ink:#12233d; --muted:#52657f; --hero-accent:#1d5c73;
+  --blue:#1769e8; --blue2:#0b4fc0; --sky:#dbeafe; --cyan:#38bdf8;
+  --green:#0e9f6e; --amber:#d97706; --orange:#ea580c; --red:#dc2626;
+  --card:rgba(255,255,255,.78); --line:rgba(23,105,232,.16);
+  --shadow:0 24px 60px rgba(18,35,61,.14), 0 4px 14px rgba(18,35,61,.08);
+  --radius:22px;
+}
+body.dark{
+  --cream:#0a1526; --paper:#0d1b31; --ink:#eaf2ff; --muted:#a9bcd6; --hero-accent:#8fc1d4;
+  --sky:#16305a; --card:rgba(16,32,56,.82); --line:rgba(96,165,250,.25);
+  --shadow:0 24px 60px rgba(0,0,0,.5), 0 4px 14px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,ui-sans-system,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(56,189,248,.35), transparent 60%),
+    radial-gradient(700px 480px at -10% 20%, rgba(23,105,232,.20), transparent 60%),
+    radial-gradient(600px 400px at 50% 110%, rgba(255,196,86,.25), transparent 60%),
+    var(--cream);
+  min-height:100vh; transition:background .5s ease,color .3s ease;}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+  background-image:radial-gradient(rgba(23,105,232,.14) 1px, transparent 1.4px);background-size:26px 26px;
+  -webkit-mask-image:linear-gradient(180deg,#000 0%,transparent 55%);mask-image:linear-gradient(180deg,#000 0%,transparent 55%);}
+.wrap{max-width:1120px;margin:0 auto;padding:22px 18px 70px;position:relative}
+header{display:flex;align-items:center;gap:14px;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(145deg,var(--cyan),var(--blue) 55%,var(--blue2));
+  box-shadow:0 12px 26px rgba(23,105,232,.4), inset 0 1px 0 rgba(255,255,255,.5)}
+.brand h1{font-size:24px;margin:0;letter-spacing:-.02em;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.brand small{display:block;font-family:Inter,system-ui,sans-serif;font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.04em}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;background:var(--card);
+  border:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--muted);backdrop-filter:blur(10px)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(14,159,110,.18)}
+.icon-btn{border:1px solid var(--line);background:var(--card);color:var(--ink);width:44px;height:44px;border-radius:14px;
+  cursor:pointer;font-size:19px;backdrop-filter:blur(10px);transition:transform .18s ease,box-shadow .18s ease}
+.icon-btn:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.hero{margin:34px 0 8px;max-width:760px}
+.hero h2{font-size:clamp(34px,6vw,58px);line-height:1.03;margin:0 0 14px;letter-spacing:-.03em}
+.hero h2 .grad{color:var(--hero-accent)}
+.hero p{font-size:17px;line-height:1.6;color:var(--muted);margin:0}
+.tabs{display:flex;gap:8px;margin:26px 0 16px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--muted);padding:11px 18px;border-radius:999px;
+  font-weight:800;font-size:14.5px;cursor:pointer;backdrop-filter:blur(10px);transition:all .2s ease}
+.tab:hover{transform:translateY(-1px);color:var(--ink)}
+.tab[aria-selected="true"]{background:linear-gradient(135deg,var(--blue),var(--blue2));color:#fff;border-color:transparent;
+  box-shadow:0 12px 26px rgba(23,105,232,.35)}
+.panel{display:none}.panel.active{display:block;animation:rise .45s cubic-bezier(.2,.9,.25,1)}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.grid{display:grid;grid-template-columns:1.25fr .85fr;gap:18px;align-items:start}
+.grid>*{min-width:0}
+.card{min-width:0}
+.part{min-width:0}
+.finding>div{min-width:0}
+html,body{overflow-x:hidden}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+  backdrop-filter:blur(16px) saturate(1.3);padding:22px}
+.card h3{margin:0 0 6px;font-size:18px;letter-spacing:-.01em}
+.card .sub{color:var(--muted);font-size:14px;line-height:1.55;margin:0 0 16px}
+label{font-weight:800;font-size:13px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+.input-row{display:flex;gap:10px;margin-top:8px}
+@media(max-width:560px){.input-row{flex-direction:column}}
+input[type=text]{flex:1;min-width:0;padding:15px 16px;border-radius:15px;border:2px solid var(--line);
+  background:var(--paper);color:var(--ink);font-size:15.5px;font-family:ui-monospace,Menlo,Consolas,monospace;outline:none;transition:border-color .2s,box-shadow .2s}
+input[type=text]:focus{border-color:var(--blue);box-shadow:0 0 0 5px rgba(23,105,232,.16)}
+input.invalid{border-color:var(--red);animation:shake .35s ease}
+@keyframes shake{20%{transform:translateX(-5px)}45%{transform:translateX(5px)}70%{transform:translateX(-3px)}}
+.btn{border:0;cursor:pointer;border-radius:15px;padding:15px 22px;font-weight:900;font-size:15.5px;color:#fff;
+  background:linear-gradient(135deg,var(--blue),var(--blue2));box-shadow:0 14px 28px rgba(23,105,232,.35), inset 0 1px 0 rgba(255,255,255,.45);
+  transition:transform .16s ease,box-shadow .16s ease}
+.btn:hover{transform:translateY(-2px);box-shadow:0 18px 34px rgba(23,105,232,.42)}
+.btn:active{transform:translateY(0) scale(.98)}
+.btn.ghost{background:var(--paper);color:var(--blue2);border:1.5px solid var(--line);box-shadow:none}
+body.dark .btn.ghost{color:#93c5fd}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chip{border:1px dashed rgba(23,105,232,.4);background:transparent;color:var(--blue2);border-radius:999px;
+  padding:8px 13px;font-size:13px;font-weight:750;cursor:pointer;transition:all .18s}
+body.dark .chip{color:#93c5fd}
+.chip:hover{background:var(--sky);transform:translateY(-1px)}
+.privacy{display:flex;gap:10px;align-items:flex-start;margin-top:18px;padding:13px 15px;border-radius:15px;
+  background:rgba(14,159,110,.09);border:1px solid rgba(14,159,110,.25);font-size:13.5px;line-height:1.55;color:var(--ink)}
+.error{display:none;margin-top:12px;padding:12px 15px;border-radius:14px;background:rgba(220,38,38,.09);
+  border:1px solid rgba(220,38,38,.3);font-size:14px;font-weight:650}
+.error.show{display:block;animation:rise .3s ease}
+/* Score */
+.score-card{text-align:center;position:sticky;top:18px}
+.ring-wrap{position:relative;width:196px;height:196px;margin:6px auto 4px}
+.ring-wrap svg{transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:var(--sky);stroke-width:15}
+.ring-fg{fill:none;stroke:var(--green);stroke-width:15;stroke-linecap:round;
+  stroke-dasharray:534;stroke-dashoffset:534;transition:stroke-dashoffset .9s cubic-bezier(.2,.9,.25,1),stroke .4s}
+.score-num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.odo{display:flex;font-size:52px;font-weight:900;letter-spacing:-.03em;line-height:1;height:58px;overflow:hidden}
+.odo .col{display:flex;flex-direction:column;transition:transform .85s cubic-bezier(.2,.9,.25,1)}
+.odo .col span{flex:0 0 58px;height:58px;display:flex;align-items:center;justify-content:center}
+.score-num small{color:var(--muted);font-weight:800;letter-spacing:.14em;font-size:11px;text-transform:uppercase;margin-top:4px}
+.verdict{font-size:23px;font-weight:900;letter-spacing:-.02em;margin:8px 0 4px}
+.verdict-note{color:var(--muted);font-size:14px;line-height:1.55;margin:0 auto;max-width:320px}
+.real-domain{margin-top:16px;padding:14px;border-radius:16px;background:var(--paper);border:1.5px solid var(--line);text-align:left}
+.real-domain small{display:block;color:var(--muted);font-weight:800;letter-spacing:.1em;font-size:11px;text-transform:uppercase;margin-bottom:5px}
+.real-domain code{font-size:18px;font-weight:800;word-break:break-all;color:var(--blue2)}
+body.dark .real-domain code{color:#93c5fd}
+.real-domain p{margin:7px 0 0;font-size:13px;color:var(--muted);line-height:1.5}
+/* Anatomy */
+.anatomy{display:flex;flex-wrap:wrap;gap:7px;align-items:stretch;margin-top:6px}
+.part{border-radius:13px;padding:10px 12px;border:1.5px solid var(--line);background:var(--paper);max-width:100%}
+.part small{display:block;font-size:10.5px;font-weight:900;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.part code{font-size:14.5px;font-weight:750;word-break:break-all}
+.part.owner{border-color:var(--blue);background:linear-gradient(160deg,rgba(23,105,232,.14),rgba(56,189,248,.10));box-shadow:0 8px 20px rgba(23,105,232,.18)}
+.part.owner small{color:var(--blue2)} body.dark .part.owner small{color:#93c5fd}
+.part.warn{border-color:rgba(220,38,38,.5);background:rgba(220,38,38,.07)}
+.part.warn small{color:var(--red)}
+.sep{align-self:center;color:var(--muted);font-weight:900}
+.findings{display:grid;gap:11px;margin-top:6px}
+.finding{display:flex;gap:13px;padding:15px 16px;border-radius:17px;background:var(--paper);border:1px solid var(--line);
+  animation:rise .5s cubic-bezier(.2,.9,.25,1) both}
+.finding .ic{flex:0 0 40px;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;font-size:19px;font-weight:900}
+.finding h4{margin:1px 0 4px;font-size:15.5px}
+.finding p{margin:0;color:var(--muted);font-size:14px;line-height:1.55}
+.finding .pts{margin-left:auto;flex:0 0 auto;font-weight:900;font-size:13px;padding:5px 10px;border-radius:999px;height:fit-content}
+.sev-high .ic{background:rgba(220,38,38,.12);color:var(--red)} .sev-high .pts{background:rgba(220,38,38,.12);color:var(--red)}
+.sev-med .ic{background:rgba(217,119,6,.14);color:var(--amber)} .sev-med .pts{background:rgba(217,119,6,.14);color:var(--amber)}
+.sev-low .ic{background:rgba(23,105,232,.12);color:var(--blue)} .sev-low .pts{background:rgba(23,105,232,.12);color:var(--blue2)}
+.sev-good .ic{background:rgba(14,159,110,.13);color:var(--green)} .sev-good .pts{background:rgba(14,159,110,.13);color:var(--green)}
+body.dark .sev-low .pts{color:#93c5fd}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:6px}
+@media(max-width:760px){.steps{grid-template-columns:1fr}}
+.step{padding:16px;border-radius:17px;background:var(--paper);border:1px solid var(--line)}
+.step b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;color:#fff;margin-bottom:10px;
+  background:linear-gradient(135deg,var(--blue),var(--cyan))}
+.step h4{margin:0 0 5px;font-size:15px}.step p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.55}
+.section{margin-top:18px}
+.history-item{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:15px;background:var(--paper);
+  border:1px solid var(--line);margin-top:10px;transition:opacity .3s,transform .3s}
+.history-item code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
+.badge{font-weight:900;font-size:12.5px;padding:5px 10px;border-radius:999px}
+.del{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:17px;padding:6px;border-radius:9px}
+.del:hover{color:var(--red);background:rgba(220,38,38,.08)}
+.empty{color:var(--muted);font-size:14px;padding:8px 2px}
+/* Quiz */
+.quiz-url{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:clamp(15px,2.6vw,20px);font-weight:750;
+  padding:20px;border-radius:17px;background:var(--paper);border:1.5px solid var(--line);word-break:break-all;line-height:1.5}
+.quiz-meta{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.progress{height:10px;border-radius:99px;background:var(--sky);overflow:hidden;margin:14px 0 18px}
+.progress i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--blue));transition:width .5s cubic-bezier(.2,.9,.25,1)}
+.quiz-btns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+@media(max-width:560px){.quiz-btns{grid-template-columns:1fr}}
+.qbtn{padding:17px;border-radius:16px;border:2px solid var(--line);background:var(--paper);color:var(--ink);
+  font-size:16px;font-weight:900;cursor:pointer;transition:all .18s}
+.qbtn:hover{transform:translateY(-2px)}
+.qbtn.right{border-color:var(--green);background:rgba(14,159,110,.12)}
+.qbtn.wrong{border-color:var(--red);background:rgba(220,38,38,.10);animation:shake .35s ease}
+.quiz-why{display:none;margin-top:16px;padding:16px;border-radius:16px;line-height:1.6;font-size:14.5px;
+  background:rgba(23,105,232,.08);border:1px solid var(--line)}
+.quiz-why.show{display:block;animation:rise .35s ease}
+/* Learn */
+.learn-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:900px){.learn-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:580px){.learn-grid{grid-template-columns:1fr}}
+.learn{padding:20px;border-radius:19px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);
+  backdrop-filter:blur(14px);transition:transform .2s ease}
+.learn:hover{transform:translateY(-4px)}
+.learn .ic{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;font-size:22px;margin-bottom:13px;
+  background:linear-gradient(145deg,rgba(56,189,248,.25),rgba(23,105,232,.18))}
+.learn h4{margin:0 0 7px;font-size:16.5px}
+.learn p{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
+.learn code{display:block;margin-top:12px;padding:10px 12px;border-radius:11px;background:var(--paper);
+  border:1px dashed var(--line);font-size:12.5px;word-break:break-all}
+footer{margin-top:34px;color:var(--muted);font-size:13.5px;line-height:1.65;text-align:center}
+#toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:9px;z-index:50}
+.toast{background:var(--ink);color:var(--cream);padding:13px 17px;border-radius:14px;font-weight:750;font-size:14px;
+  box-shadow:var(--shadow);animation:rise .35s cubic-bezier(.2,.9,.25,1)}
+:focus-visible{outline:3px solid rgba(56,189,248,.7);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/><path d="M7.8 10.5h5.4M10.5 7.8v5.4" stroke-width="2"/></svg>
+      </div>
+      <h1><span id="decode">LinkLens</span><small>READ THE LINK BEFORE YOU CLICK</small></h1>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <span class="pill"><span class="dot"></span>100% offline · nothing is visited</span>
+      <button class="icon-btn" id="themeBtn" aria-label="Toggle dark mode" title="Toggle dark mode">🌙</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <h2>That link is lying to you.<br><span class="grad">See where it really goes.</span></h2>
+    <p>Paste any suspicious link. LinkLens takes it apart on your own device — the real registered domain, look-alike brand tricks, hidden destinations — and explains every red flag in plain English. No link is ever opened, sent, or stored anywhere.</p>
+  </section>
+
+  <nav class="tabs" role="tablist" aria-label="LinkLens sections">
+    <button class="tab" role="tab" aria-selected="true" data-panel="inspectPanel">🔍 Inspect a link</button>
+    <button class="tab" role="tab" aria-selected="false" data-panel="quizPanel">🎯 Spot the phish</button>
+    <button class="tab" role="tab" aria-selected="false" data-panel="learnPanel">🧠 Learn the tricks</button>
+  </nav>
+
+  <!-- INSPECT -->
+  <section class="panel active" id="inspectPanel" role="tabpanel">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h3>Paste a suspicious link</h3>
+          <p class="sub">From an email, SMS, DM, or QR code — paste it here instead of tapping it.</p>
+          <label for="urlInput">Link to inspect</label>
+          <div class="input-row">
+            <input type="text" id="urlInput" placeholder="e.g. https://paypal.com.login-secure.xyz/verify" autocomplete="off" spellcheck="false" inputmode="url">
+            <button class="btn" id="inspectBtn">Inspect →</button>
+          </div>
+          <div class="error" id="errorBox" role="alert"></div>
+          <div class="chips" aria-label="Try an example">
+            <button class="chip" data-example="https://paypal.com.login-secure.xyz/account/verify">🏦 Brand in subdomain</button>
+            <button class="chip" data-example="https://g00gle-login.top/signin">🔤 Look-alike letters</button>
+            <button class="chip" data-example="http://185.220.14.9/paypal/login.php">🌐 Raw IP address</button>
+            <button class="chip" data-example="https://bit.ly/3xK9pQ2">✂️ Shortened link</button>
+            <button class="chip" data-example="https://accounts.google.com/signin">✅ A clean one</button>
+          </div>
+          <div class="privacy"><span aria-hidden="true">🛡️</span><span><strong>Private by design:</strong> the analysis runs entirely in this page. The link is never visited, never sent to a server, and history stays in your browser only.</span></div>
+        </div>
+
+        <div class="card section" id="anatomyCard" hidden>
+          <h3>Anatomy of this link</h3>
+          <p class="sub">Attackers decorate the left side. The part that decides who you are really talking to is the <strong>registered domain</strong> — read it right-to-left, just before the first slash.</p>
+          <div class="anatomy" id="anatomy"></div>
+        </div>
+
+        <div class="card section" id="findingsCard" hidden>
+          <h3>What LinkLens found</h3>
+          <p class="sub" id="findingsSub"></p>
+          <div class="findings" id="findings"></div>
+        </div>
+
+        <div class="card section" id="nextCard" hidden>
+          <h3>What to do next</h3>
+          <p class="sub">The safe move is almost always the same:</p>
+          <div class="steps">
+            <div class="step"><b>1</b><h4>Don't use the link</h4><p>Close the message. A real alert will still be there when you arrive your own way.</p></div>
+            <div class="step"><b>2</b><h4>Go direct</h4><p>Open the official app, or type the address you already know into your browser yourself.</p></div>
+            <div class="step"><b>3</b><h4>Report &amp; delete</h4><p>Use “Report phishing / spam” in your mail or messaging app, then delete the message.</p></div>
+          </div>
+          <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn ghost" id="copyBtn">📋 Copy this report</button>
+          </div>
+        </div>
+
+        <div class="card section">
+          <h3>Recent inspections</h3>
+          <p class="sub">Kept only in this browser (local storage). Clear them any time.</p>
+          <div id="history"><p class="empty">Nothing inspected yet — try an example above.</p></div>
+        </div>
+      </div>
+
+      <aside class="card score-card" aria-live="polite">
+        <h3 style="text-align:left">Risk score</h3>
+        <div class="ring-wrap">
+          <svg width="196" height="196" viewBox="0 0 196 196" aria-hidden="true">
+            <circle class="ring-bg" cx="98" cy="98" r="85"></circle>
+            <circle class="ring-fg" id="ringFg" cx="98" cy="98" r="85"></circle>
+          </svg>
+          <div class="score-num"><div class="odo" id="odo" aria-label="Risk score 0 out of 100"></div><small>out of 100</small></div>
+        </div>
+        <p class="verdict" id="verdict">Waiting for a link</p>
+        <p class="verdict-note" id="verdictNote">Paste a link and LinkLens will score how many phishing tricks it contains.</p>
+        <div class="real-domain" id="realDomain" hidden>
+          <small>You would really be talking to</small>
+          <code id="realDomainName"></code>
+          <p id="realDomainNote"></p>
+        </div>
+        <p class="verdict-note" style="margin-top:16px;font-size:12.5px">Heuristics, not a guarantee: a clean score can't prove a site is honest, and a high score means “stop and verify”, not “proven criminal”. For a second opinion, check the link with a reputation service such as Google Safe Browsing or VirusTotal — without opening it.</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- QUIZ -->
+  <section class="panel" id="quizPanel" role="tabpanel">
+    <div class="card">
+      <h3>🎯 Spot the phish</h3>
+      <p class="sub">Eight links. Some are genuine, some are traps wearing a brand's clothes. Read the registered domain — right-to-left — then decide. All examples are defanged text; nothing here is clickable.</p>
+      <div class="quiz-meta">
+        <span class="pill" id="quizRound">Round 1 of 8</span>
+        <span class="pill" id="quizScore">Score 0</span>
+        <span class="pill" id="quizStreak">Streak 0 🔥</span>
+      </div>
+      <div class="progress" aria-hidden="true"><i id="quizBar"></i></div>
+      <div class="quiz-url" id="quizUrl"></div>
+      <div class="quiz-btns">
+        <button class="qbtn" id="quizSafe">✅ Looks genuine</button>
+        <button class="qbtn" id="quizPhish">🎣 It's a phish</button>
+      </div>
+      <div class="quiz-why" id="quizWhy" aria-live="polite"></div>
+      <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn" id="quizNext" hidden>Next link →</button>
+        <button class="btn ghost" id="quizRestart">↻ Restart quiz</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- LEARN -->
+  <section class="panel" id="learnPanel" role="tabpanel">
+    <div class="learn-grid" id="learnGrid"></div>
+  </section>
+
+  <footer>
+    LinkLens is a defensive learning tool: it never visits, shortens, or generates links, and every example is fictional or defanged.<br>
+    Built by Abyaan Basit with AI assistance while learning · Single-file HTML/CSS/JS · Works offline
+  </footer>
+</div>
+<div id="toasts" aria-live="polite"></div>
+
+<script id="linklens-core">
+"use strict";
+/* LinkLens core — pure, offline URL heuristics. No network, no DOM.
+   Exposed as globalThis.LinkLens so the test suite can exercise it in Node. */
+(function () {
+  var BRANDS = ["google","youtube","gmail","facebook","instagram","whatsapp","microsoft","outlook","apple","icloud","amazon","paypal","netflix","spotify","github","linkedin","twitter","telegram","binance","coinbase","steam","roblox","tiktok","snapchat","yahoo","dropbox","adobe","zoom","discord","twitch","ebay","alibaba","samsung","huawei","easypaisa","jazzcash","hbl","meezanbank"];
+  var SHORTENERS = ["bit.ly","t.co","tinyurl.com","goo.gl","ow.ly","is.gd","buff.ly","rebrand.ly","cutt.ly","rb.gy","shorturl.at","tiny.cc","s.id","bl.ink","lnkd.in","qr.ae","v.gd","x.co","yourls.org"];
+  var RISKY_TLDS = ["zip","mov","xyz","top","click","link","loan","work","gq","tk","ml","cf","ga","buzz","rest","fit","men","party","review","science","trade","webcam","win","bid","date","download","racing","stream","accountant","cricket","faith","casa","icu","monster","quest","sbs","cfd","bond","cyou","lol","shop","store","online","site","fun","vip","club","live","life","world","today","info","support","help","security","verify","login","auth"];
+  var TRUST_WORDS = ["secure","security","verify","verification","login","signin","sign-in","account","update","confirm","billing","support","official","safe","protect","recover","unlock","validate","authenticate","wallet","payment"];
+  var CREDENTIAL_WORDS = ["login","signin","sign-in","verify","password","passwd","otp","credential","account","update","confirm","billing","wallet","recover","unlock","auth"];
+  var SECOND_LEVEL = ["co.uk","org.uk","ac.uk","gov.uk","com.pk","org.pk","net.pk","gov.pk","edu.pk","co.in","com.au","net.au","org.au","co.nz","com.br","com.cn","com.tw","co.jp","co.kr","com.mx","com.ar","com.tr","com.sa","com.eg","com.ng","co.za","com.sg","com.my","com.ph","com.vn","co.id","com.co","com.pe","com.ve","com.ua","com.pl"];
+  var EXEC_EXT = [".exe",".scr",".msi",".apk",".bat",".cmd",".jar",".dmg",".pkg",".com",".pif",".vbs",".js",".ps1",".sh"];
+
+  function editDistance(a, b) {
+    var m = a.length, n = b.length, dp = [], i, j;
+    for (i = 0; i <= m; i++) { dp.push([i]); }
+    for (j = 1; j <= n; j++) { dp[0][j] = j; }
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) {
+      dp[i][j] = Math.min(dp[i-1][j] + 1, dp[i][j-1] + 1,
+        dp[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+    }
+    return dp[m][n];
+  }
+  /* Collapse classic visual substitutions: g00gle -> google, rnicrosoft -> microsoft */
+  function visualFold(s) {
+    return s.replace(/rn/g, "m").replace(/vv/g, "w").replace(/0/g, "o")
+            .replace(/1/g, "l").replace(/3/g, "e").replace(/5/g, "s")
+            .replace(/@/g, "a").replace(/\$/g, "s").replace(/!/g, "i");
+  }
+  function registeredDomain(host) {
+    var parts = host.split(".").filter(Boolean);
+    if (parts.length <= 2) return { domain: host, label: parts[0] || "", tld: parts[1] || "", subdomains: [] };
+    var lastTwo = parts.slice(-2).join(".");
+    if (SECOND_LEVEL.indexOf(lastTwo) !== -1 && parts.length >= 3) {
+      return { domain: parts.slice(-3).join("."), label: parts[parts.length-3],
+               tld: lastTwo, subdomains: parts.slice(0, -3) };
+    }
+    return { domain: lastTwo, label: parts[parts.length-2],
+             tld: parts[parts.length-1], subdomains: parts.slice(0, -2) };
+  }
+  function isIp(host) {
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return host.split(".").every(function (o) { return +o <= 255; });
+    return host.indexOf(":") !== -1; /* IPv6 literal (brackets stripped by URL) */
+  }
+
+  function analyze(rawInput) {
+    var findings = [];
+    function add(sev, points, icon, title, detail) {
+      findings.push({ severity: sev, points: points, icon: icon, title: title, detail: detail });
+    }
+    var raw = String(rawInput == null ? "" : rawInput).trim();
+    if (!raw) return { ok: false, error: "Paste a link first — LinkLens needs something to inspect." };
+    if (/\s/.test(raw)) return { ok: false, error: "That contains spaces, so it isn't a single link. Paste just the link itself." };
+
+    var assumedScheme = false, text = raw;
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(text)) {
+      if (/^(javascript|data|vbscript|file):/i.test(text)) {
+        add("high", 60, "⛔", "Dangerous link type", "This isn't a web address at all — it is a script or local-file link. Never tap one of these from a message; it can run code or reach files on the device.");
+        return finish(raw, null, findings, true);
+      }
+      text = "https://" + text; assumedScheme = true;
+    }
+    var url;
+    try { url = new URL(text); }
+    catch (e) { return { ok: false, error: "LinkLens couldn't read that as a link. Check for missing dots or stray characters and try again." }; }
+    if (!url.hostname || url.hostname.indexOf(".") === -1 && !isIp(url.hostname)) {
+      return { ok: false, error: "That doesn't look like a complete web address — a real link needs a domain like example.com." };
+    }
+
+    var host = url.hostname.toLowerCase();
+    var reg = registeredDomain(host);
+    var ip = isIp(host);
+    var subText = reg.subdomains.join(".");
+    var pathText = (url.pathname + url.search).toLowerCase();
+    var label = reg.label || "";
+
+    if (assumedScheme) add("low", 0, "ℹ️", "No scheme in the pasted text",
+      "You pasted it without https://, so LinkLens assumed https to read it. The real link might not be encrypted at all.");
+    if (url.protocol === "http:") add("med", 15, "🔓", "Not encrypted (http)",
+      "Anything typed on this page — passwords, card numbers — travels in plain text. Legitimate login and payment pages use https.");
+    else if (url.protocol === "https:") add("good", 0, "🔒", "Encrypted connection (https)",
+      "Traffic to this site is encrypted — but that only proves privacy, not honesty. Phishing sites use https too, so keep reading the domain.");
+    else add("high", 35, "⛔", "Unusual scheme: " + url.protocol,
+      "Ordinary web links start with https://. Anything else deserves serious suspicion.");
+
+    if (url.username || url.password || raw.indexOf("@") !== -1 && raw.split("/")[2] && raw.split("/")[2].indexOf("@") !== -1)
+      add("high", 30, "🎭", "The “@” trick",
+        "Everything before the @ is treated as a username and ignored. The browser goes to " + host + " — the familiar name before the @ is pure decoration.");
+
+    if (ip) add("high", 25, "🌐", "Raw IP address instead of a domain",
+      "Real services use names you can recognise. A bare number like " + host + " hides who owns the server and is a classic phishing shortcut.");
+
+    if (host.indexOf("xn--") !== -1) add("high", 25, "🔤", "Punycode domain (xn--)",
+      "This domain contains look-alike characters from another alphabet, encoded as xn--. A famous brand would not need that — a homograph impersonator would.");
+    else if (/[^\x00-\x7F]/.test(raw.split("/")[2] || "")) add("high", 25, "🔤", "Look-alike characters in the domain",
+      "The address contains non-Latin characters that can visually copy English letters. Compare it letter by letter with the real brand.");
+
+    /* Brand impersonation */
+    var exactBrand = BRANDS.indexOf(label) !== -1;
+    var folded = visualFold(label.replace(/-/g, ""));
+    var i, brand;
+    if (!ip && !exactBrand) {
+      var segments = label.split("-").filter(Boolean);
+      for (i = 0; i < BRANDS.length; i++) {
+        brand = BRANDS[i];
+        var lookSeg = segments.filter(function (s) { return visualFold(s) === brand && s !== brand; })[0];
+        if (lookSeg) {
+          add("high", 34, "👀", "Visual look-alike of “" + brand + "”",
+            "Read closely: “" + lookSeg + "” inside “" + label + "” is not “" + brand + "”. Swapped digits and letter pairs (0 for o, 1 for l, rn for m) are designed to slip past a quick glance — and the real " + brand + " would never hide inside a longer hyphenated domain.");
+          break;
+        }
+        if (folded === brand && label.replace(/-/g, "") !== brand) {
+          add("high", 32, "👀", "Visual look-alike of “" + brand + "”",
+            "Read closely: “" + label + "” is not “" + brand + "”. Swapped digits and letter pairs (0 for o, 1 for l, rn for m) are designed to slip past a quick glance.");
+          break;
+        }
+        if (label.indexOf(brand) !== -1 && label !== brand &&
+            (label.indexOf(brand + "-") !== -1 || label.indexOf("-" + brand) !== -1 || label.length > brand.length + 2)) {
+          add("high", 28, "🏷️", "Brand name glued into a stranger's domain",
+            "“" + label + "” borrows the name “" + brand + "” but the registered domain is " + reg.domain + ", which " + brand + " does not own. Real " + brand + " pages live on " + brand + "'s own domain.");
+          break;
+        }
+        var d = editDistance(label, brand);
+        if (d >= 1 && d <= 2 && brand.length >= 5 && Math.abs(label.length - brand.length) <= 2) {
+          add("high", 30, "✏️", "Near-miss spelling of “" + brand + "”",
+            "“" + label + "” is " + d + " letter" + (d === 1 ? "" : "s") + " away from “" + brand + "”. Typosquatting relies on you not noticing one wrong letter.");
+          break;
+        }
+      }
+    }
+    if (!ip) {
+      for (i = 0; i < BRANDS.length; i++) {
+        brand = BRANDS[i];
+        if (label !== brand && (subText === brand || subText.indexOf(brand + ".") !== -1 ||
+            subText.split(".").indexOf(brand) !== -1 || subText.indexOf(brand + "-") !== -1)) {
+          add("high", 35, "🪤", "“" + brand + "” is only a subdomain here",
+            "Anyone can put any word before their own domain. The owner of this link is " + reg.domain + " — the “" + brand + "” part is a costume, not proof. Always read the domain right-to-left.");
+          break;
+        }
+      }
+    }
+    if (exactBrand) add("good", 0, "✅", "Registered domain matches “" + label + "”",
+      "The domain itself is " + reg.domain + ", which is the shape a genuine " + label + " address takes. Still stay alert: real sites can be compromised, and context (who sent it, and why) always matters.");
+
+    if (SHORTENERS.indexOf(reg.domain) !== -1) add("med", 18, "✂️", "Shortened link hides the destination",
+      reg.domain + " will bounce you somewhere LinkLens cannot see offline. Never enter a password after following a short link from an unexpected message — expand it first with a link-expander, or go to the service directly.");
+
+    if (reg.subdomains.length >= 3) add("med", 12, "🧱", "Wall of subdomains (" + reg.subdomains.length + ")",
+      "Long chains of subdomains push the real domain off the edge of a phone screen, so you only see the reassuring left-hand words.");
+    else if (reg.subdomains.length === 2) add("low", 5, "🧱", "Two subdomains",
+      "Not proof of anything on its own, but check that the registered domain on the right is the one you expect.");
+
+    var trustHits = TRUST_WORDS.filter(function (w) { return host.indexOf(w) !== -1; });
+    if (trustHits.length && !exactBrand) add("med", Math.min(6 + trustHits.length * 4, 16), "🍬",
+      "Trust words in the domain: " + trustHits.slice(0, 3).join(", "),
+      "Words like “secure”, “verify” and “login” inside a domain name are marketing, not evidence. Attackers add them precisely because they sound safe.");
+
+    var hyphens = (label.match(/-/g) || []).length;
+    if (hyphens >= 3) add("med", 10, "➖", "Many hyphens in the domain (" + hyphens + ")",
+      "Genuine brands rarely need a hyphen salad. Long hyphenated names are cheap to register and easy to make sound official.");
+    else if (hyphens === 2) add("low", 5, "➖", "Two hyphens in the domain",
+      "Worth a second look — compare the whole domain with the address you know.");
+
+    if (!ip && RISKY_TLDS.indexOf(reg.tld) !== -1) add("med", 12, "🚩", "Unusual ending: ." + reg.tld,
+      "This ending is cheap and heavily abused for throwaway scam sites. A bank or big brand asking you to log in on ." + reg.tld + " would be very strange. (Not proof by itself — plenty of honest sites use new endings.)");
+
+    if (url.port && url.port !== "80" && url.port !== "443") add("med", 12, "🚪", "Non-standard port :" + url.port,
+      "Normal websites answer on the default port. A custom port often means a hastily set-up server that could not get a proper home.");
+
+    if (raw.length > 120) add("med", 12, "📏", "Very long link (" + raw.length + " characters)",
+      "Length buries the real domain and the destination path. Scam links pad themselves out so the important part scrolls out of sight.");
+    else if (raw.length > 75) add("low", 6, "📏", "Long link (" + raw.length + " characters)",
+      "Long links are harder to eyeball. Focus on the registered domain and ignore the decoration.");
+
+    var encoded = (raw.match(/%[0-9a-fA-F]{2}/g) || []).length;
+    if (/%40/i.test(raw)) add("high", 20, "🎭", "Encoded “@” (%40) in the link",
+      "%40 is a disguised @ symbol — the same username trick, hidden so the address looks like it starts with a trusted name.");
+    else if (encoded >= 4) add("med", 10, "🧩", "Heavily encoded characters (" + encoded + ")",
+      "Percent-encoding hides readable words from you while the browser still understands them. Legitimate links rarely need this much of it.");
+
+    var redirect = /[?&](url|redirect|next|target|dest|destination|return|goto|link)=https?(%3a|:)/i.test(url.search);
+    if (redirect) add("med", 15, "↪️", "Open-redirect parameter",
+      "This link carries a second address inside it and will bounce you there. The first domain may look fine — the second one is where you land.");
+
+    var credHits = CREDENTIAL_WORDS.filter(function (w) { return pathText.indexOf(w) !== -1; });
+    if (credHits.length >= 2 && !exactBrand) add("low", 8, "🔑", "Credential-flavoured path: " + credHits.slice(0, 3).join(", "),
+      "The page path is dressed up as a login/verification flow. Combined with an unfamiliar domain, that is exactly how password-harvesting pages present themselves.");
+    else if (credHits.length >= 1 && !exactBrand && (trustHits.length || reg.subdomains.length >= 2))
+      add("low", 5, "🔑", "Login-flavoured path",
+        "The path mentions “" + credHits[0] + "”. On an unfamiliar domain, treat any password prompt as hostile until proven otherwise.");
+
+    for (i = 0; i < EXEC_EXT.length; i++) {
+      if (url.pathname.toLowerCase().endsWith(EXEC_EXT[i])) {
+        add("high", 22, "⬇️", "Direct program download (" + EXEC_EXT[i] + ")",
+          "This link downloads software directly instead of showing a page. Only install programs from the maker's official site or your app store — never from a message link.");
+        break;
+      }
+    }
+    if (/\d/.test(label) && !ip && !exactBrand && findings.every(function (f) { return f.title.indexOf("look-alike") === -1; }))
+      add("low", 5, "🔢", "Digits inside the domain name",
+        "“" + label + "” mixes digits into its name. Sometimes innocent, often a substitute for a letter it is imitating — read it character by character.");
+
+    return finish(raw, { url: url, host: host, reg: reg, ip: ip, assumedScheme: assumedScheme }, findings, false);
+  }
+
+  function finish(raw, parts, findings, dangerous) {
+    var score = findings.reduce(function (s, f) { return s + f.points; }, 0);
+    score = Math.max(0, Math.min(100, score));
+    var verdict, note, band;
+    if (score >= 70) { band = "high"; verdict = "⛔ High risk — do not open"; note = "This link stacks several classic phishing tricks. Do not tap it, and never type a password or code after following it."; }
+    else if (score >= 45) { band = "suspicious"; verdict = "🎣 Suspicious — treat as a phish"; note = "Too many red flags to trust. Reach the service through its official app or an address you type yourself."; }
+    else if (score >= 20) { band = "caution"; verdict = "⚠️ Caution — verify before trusting"; note = "Some warning signs are present. It may be innocent, but verify through an official channel before entering anything sensitive."; }
+    else { band = "clean"; verdict = "✅ No obvious tricks found"; note = "The address itself looks structurally clean. That is not a guarantee — check who sent it and whether you expected it before signing in."; }
+    var order = { high: 0, med: 1, low: 2, good: 3 };
+    findings.sort(function (a, b) { return order[a.severity] - order[b.severity] || b.points - a.points; });
+    return { ok: true, input: raw, score: score, band: band, verdict: verdict, note: note,
+             findings: findings, parts: parts, dangerous: !!dangerous };
+  }
+
+  globalThis.LinkLens = { analyze: analyze, registeredDomain: registeredDomain,
+                          editDistance: editDistance, visualFold: visualFold };
+})();
+</script>
+
+<script>
+"use strict";
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+
+  /* Text-decode title (Abyaan's micro-transition taste) */
+  (function decode() {
+    var el = $("#decode"), target = "LinkLens", chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#$%&";
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var frame = 0;
+    var timer = setInterval(function () {
+      frame++;
+      el.textContent = target.split("").map(function (c, i) {
+        return frame / 2 > i ? c : chars[Math.floor(Math.random() * chars.length)];
+      }).join("");
+      if (frame / 2 >= target.length) { el.textContent = target; clearInterval(timer); }
+    }, 45);
+  })();
+
+  /* Theme */
+  var themeBtn = $("#themeBtn");
+  function setTheme(dark) {
+    document.body.classList.toggle("dark", dark);
+    themeBtn.textContent = dark ? "☀️" : "🌙";
+    try { localStorage.setItem("linklens-theme", dark ? "dark" : "light"); } catch (e) {}
+  }
+  try { setTheme(localStorage.getItem("linklens-theme") === "dark"); } catch (e) {}
+  themeBtn.addEventListener("click", function () {
+    setTheme(!document.body.classList.contains("dark"));
+    toast(document.body.classList.contains("dark") ? "Dark mode on 🌙" : "Light mode on ☀️");
+  });
+
+  /* Tabs */
+  $$(".tab").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      $$(".tab").forEach(function (t) { t.setAttribute("aria-selected", t === tab ? "true" : "false"); });
+      $$(".panel").forEach(function (p) { p.classList.toggle("active", p.id === tab.dataset.panel); });
+    });
+  });
+
+  function toast(msg) {
+    var box = $("#toasts"), el = document.createElement("div");
+    el.className = "toast"; el.textContent = msg; box.appendChild(el);
+    while (box.children.length > 3) box.removeChild(box.firstChild);
+    setTimeout(function () { el.style.opacity = "0"; el.style.transition = "opacity .35s";
+      setTimeout(function () { el.remove(); }, 380); }, 2600);
+  }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+  /* Odometer score */
+  var odo = $("#odo");
+  function buildOdo() {
+    odo.innerHTML = "";
+    for (var c = 0; c < 3; c++) {
+      var col = document.createElement("div"); col.className = "col";
+      for (var d = 0; d <= 9; d++) { var s = document.createElement("span"); s.textContent = d; col.appendChild(s); }
+      odo.appendChild(col);
+    }
+  }
+  buildOdo();
+  function setScore(score, band) {
+    var digits = String(score).padStart(3, "0").split("");
+    $$("#odo .col").forEach(function (col, i) {
+      col.style.transform = "translateY(-" + (Number(digits[i]) * 58) + "px)";
+      col.style.display = (i === 0 && score < 100) || (i === 1 && score < 10) ? "none" : "flex";
+    });
+    odo.setAttribute("aria-label", "Risk score " + score + " out of 100");
+    var colors = { clean: "#0e9f6e", caution: "#d97706", suspicious: "#ea580c", high: "#dc2626" };
+    var ring = $("#ringFg");
+    ring.style.stroke = colors[band] || colors.clean;
+    ring.style.strokeDashoffset = String(534 - 534 * Math.max(score, 2) / 100);
+  }
+  setScore(0, "clean");
+
+  var lastResult = null;
+  function inspect(value) {
+    var input = $("#urlInput"), err = $("#errorBox");
+    var result = window.LinkLens.analyze(value);
+    if (!result.ok) {
+      err.textContent = "⚠️ " + result.error; err.classList.add("show");
+      input.classList.remove("invalid"); void input.offsetWidth; input.classList.add("invalid");
+      input.focus(); return null;
+    }
+    err.classList.remove("show"); input.classList.remove("invalid");
+    lastResult = result;
+    setScore(result.score, result.band);
+    $("#verdict").textContent = result.verdict;
+    $("#verdictNote").textContent = result.note;
+    renderAnatomy(result); renderFindings(result);
+    $("#anatomyCard").hidden = !result.parts;
+    $("#findingsCard").hidden = false;
+    $("#nextCard").hidden = false;
+    var rd = $("#realDomain");
+    if (result.parts) {
+      rd.hidden = false;
+      $("#realDomainName").textContent = result.parts.ip ? result.parts.host : result.parts.reg.domain;
+      $("#realDomainNote").textContent = result.parts.reg.subdomains.length
+        ? "Everything before this (“" + result.parts.reg.subdomains.join(".") + "”) is decoration the owner of " + result.parts.reg.domain + " chose. It proves nothing."
+        : "No subdomain costume here — this is the whole identity of the site. Compare it letter by letter with the address you expected.";
+    } else rd.hidden = true;
+    saveHistory(result);
+    return result;
+  }
+
+  function renderAnatomy(result) {
+    if (!result.parts) return;
+    var u = result.parts.url, reg = result.parts.reg, html = "";
+    function part(label, value, cls) {
+      return '<div class="part ' + (cls || "") + '"><small>' + label + '</small><code>' + esc(value) + "</code></div>";
+    }
+    html += part("Scheme", u.protocol.replace(":", ""), u.protocol === "https:" ? "" : "warn");
+    html += '<span class="sep">://</span>';
+    if (u.username) { html += part("Ignored username ⚠️", decodeURIComponent(u.username), "warn"); html += '<span class="sep">@</span>'; }
+    if (reg.subdomains.length) { html += part("Subdomain (decoration)", reg.subdomains.join("."), result.score >= 45 ? "warn" : ""); html += '<span class="sep">.</span>'; }
+    html += part("★ Registered domain (the owner)", result.parts.ip ? result.parts.host : reg.domain, "owner");
+    if (u.port) { html += '<span class="sep">:</span>' + part("Port", u.port, "warn"); }
+    if (u.pathname && u.pathname !== "/") html += part("Path", u.pathname);
+    if (u.search) html += part("Query", u.search.length > 60 ? u.search.slice(0, 60) + "…" : u.search);
+    $("#anatomy").innerHTML = html;
+  }
+
+  function renderFindings(result) {
+    var flags = result.findings.filter(function (f) { return f.severity !== "good"; }).length;
+    $("#findingsSub").textContent = flags === 0
+      ? "No red flags in the address structure. The reassuring signs:"
+      : flags + " warning sign" + (flags === 1 ? "" : "s") + " found, most serious first. Points show how much each added to the score.";
+    $("#findings").innerHTML = result.findings.map(function (f, i) {
+      return '<article class="finding sev-' + f.severity + '" style="animation-delay:' + (i * 70) + 'ms">' +
+        '<div class="ic" aria-hidden="true">' + f.icon + "</div><div><h4>" + esc(f.title) + "</h4><p>" + esc(f.detail) + "</p></div>" +
+        '<span class="pts">' + (f.points > 0 ? "+" + f.points : "✓") + "</span></article>";
+    }).join("");
+  }
+
+  /* History (local only) */
+  var HKEY = "linklens-history";
+  function loadHistory() { try { return JSON.parse(localStorage.getItem(HKEY) || "[]"); } catch (e) { return []; } }
+  function saveHistory(result) {
+    var items = loadHistory().filter(function (h) { return h.input !== result.input; });
+    items.unshift({ input: result.input, score: result.score, band: result.band });
+    items = items.slice(0, 6);
+    try { localStorage.setItem(HKEY, JSON.stringify(items)); } catch (e) {}
+    renderHistory();
+  }
+  function renderHistory() {
+    var items = loadHistory(), box = $("#history");
+    if (!items.length) { box.innerHTML = '<p class="empty">Nothing inspected yet — try an example above.</p>'; return; }
+    var colors = { clean: "#0e9f6e", caution: "#d97706", suspicious: "#ea580c", high: "#dc2626" };
+    box.innerHTML = items.map(function (h, i) {
+      return '<div class="history-item"><span class="badge" style="background:' + colors[h.band] + '22;color:' + colors[h.band] + '">' + h.score + '</span>' +
+        "<code>" + esc(h.input) + '</code><button class="del" data-del="' + i + '" aria-label="Remove from history">✕</button></div>';
+    }).join("");
+    $$("#history .del").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var row = btn.closest(".history-item");
+        row.style.opacity = "0"; row.style.transform = "translateX(24px)";
+        setTimeout(function () {
+          var items2 = loadHistory(); items2.splice(Number(btn.dataset.del), 1);
+          try { localStorage.setItem(HKEY, JSON.stringify(items2)); } catch (e) {}
+          renderHistory(); toast("Removed from history");
+        }, 300);
+      });
+    });
+    $$("#history .history-item code").forEach(function (code) {
+      code.style.cursor = "pointer"; code.title = "Inspect again";
+      code.addEventListener("click", function () { $("#urlInput").value = code.textContent; inspect(code.textContent); });
+    });
+  }
+  renderHistory();
+
+  $("#inspectBtn").addEventListener("click", function () { inspect($("#urlInput").value); });
+  $("#urlInput").addEventListener("keydown", function (e) { if (e.key === "Enter") inspect(e.target.value); });
+  $$("[data-example]").forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      $("#urlInput").value = chip.dataset.example;
+      inspect(chip.dataset.example);
+      $("#verdict").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  });
+  $("#copyBtn").addEventListener("click", function () {
+    if (!lastResult) return;
+    var lines = ["LinkLens report", "Link: " + lastResult.input,
+      "Risk score: " + lastResult.score + "/100 — " + lastResult.verdict.replace(/^\S+\s/, "")];
+    if (lastResult.parts) lines.push("Real registered domain: " + lastResult.parts.reg.domain);
+    lastResult.findings.forEach(function (f) { lines.push("- " + f.title + (f.points ? " (+" + f.points + ")" : "")); });
+    lines.push("Checked offline with LinkLens. Heuristics only — verify via the official app/site.");
+    var text = lines.join("\n");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast("Report copied 📋"); },
+        function () { toast("Copy blocked by the browser"); });
+    } else toast("Copy is not available in this browser");
+  });
+
+  /* Quiz */
+  var QUIZ = [
+    { url: "https://accounts.google.com/signin", phish: false,
+      why: "Genuine shape: the registered domain is google.com, and “accounts” is Google's own subdomain. Reading right-to-left, the owner really is Google." },
+    { url: "https://google.com.account-verify.xyz/login", phish: true,
+      why: "Classic subdomain costume. The registered domain is account-verify.xyz — “google.com” is just a subdomain the attacker invented. The .xyz ending and trust words seal it." },
+    { url: "https://www.paypa1.com/signin", phish: true,
+      why: "Look-alike letters: that is paypa1 with a digit 1, not paypal with a lowercase L. One character is the whole trick." },
+    { url: "https://github.com/login", phish: false,
+      why: "Clean: registered domain github.com, https, short honest path. Context still matters, but the address itself is exactly what it claims to be." },
+    { url: "http://185.220.14.9/microsoft/update.exe", phish: true,
+      why: "Three alarms: raw IP address instead of a domain, plain http, and a direct .exe download wearing Microsoft's name in the path — where anyone can type anything." },
+    { url: "https://secure-appleid-verify.top/account", phish: true,
+      why: "Combosquat: “apple” glued into a stranger's hyphenated domain, trust words (secure, verify), and a throwaway .top ending. Apple lives on apple.com." },
+    { url: "https://en.wikipedia.org/wiki/Phishing", phish: false,
+      why: "Genuine: wikipedia.org is the registered domain (.org is part of it), “en” is just the language subdomain." },
+    { url: "https://netflix.com@billing-update.click/renew", phish: true,
+      why: "The @ trick: everything before @ is an ignored username. Your browser would go to billing-update.click — Netflix is pure decoration." }
+  ];
+  var qi = 0, qScore = 0, qStreak = 0, qAnswered = false;
+  function renderQuiz() {
+    qAnswered = false;
+    $("#quizUrl").textContent = QUIZ[qi].url;
+    $("#quizRound").textContent = "Round " + (qi + 1) + " of " + QUIZ.length;
+    $("#quizScore").textContent = "Score " + qScore + " / " + QUIZ.length;
+    $("#quizStreak").textContent = "Streak " + qStreak + " 🔥";
+    $("#quizBar").style.width = (qi / QUIZ.length * 100) + "%";
+    $("#quizWhy").className = "quiz-why"; $("#quizWhy").textContent = "";
+    $("#quizNext").hidden = true;
+    ["#quizSafe", "#quizPhish"].forEach(function (s) { $(s).className = "qbtn"; $(s).disabled = false; });
+  }
+  function answer(saidPhish) {
+    if (qAnswered) return; qAnswered = true;
+    var item = QUIZ[qi], right = saidPhish === item.phish;
+    var chosen = saidPhish ? $("#quizPhish") : $("#quizSafe");
+    var correctBtn = item.phish ? $("#quizPhish") : $("#quizSafe");
+    chosen.classList.add(right ? "right" : "wrong");
+    if (!right) correctBtn.classList.add("right");
+    if (right) { qScore++; qStreak++; } else qStreak = 0;
+    $("#quizScore").textContent = "Score " + qScore + " / " + QUIZ.length;
+    $("#quizStreak").textContent = "Streak " + qStreak + " 🔥";
+    $("#quizBar").style.width = ((qi + 1) / QUIZ.length * 100) + "%";
+    var why = $("#quizWhy");
+    why.innerHTML = "<strong>" + (right ? "✅ Correct! " : "❌ Not quite. ") +
+      (item.phish ? "That one is a phish." : "That one is genuine.") + "</strong> " + esc(item.why) +
+      ' <button class="chip" id="quizInspect" style="margin-left:6px">Inspect it in LinkLens →</button>';
+    why.classList.add("show");
+    $("#quizInspect").addEventListener("click", function () {
+      $$(".tab")[0].click(); $("#urlInput").value = item.url; inspect(item.url);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    var next = $("#quizNext");
+    next.hidden = false;
+    next.textContent = qi === QUIZ.length - 1 ? "See final score 🏁" : "Next link →";
+  }
+  $("#quizSafe").addEventListener("click", function () { answer(false); });
+  $("#quizPhish").addEventListener("click", function () { answer(true); });
+  $("#quizNext").addEventListener("click", function () {
+    if (qi < QUIZ.length - 1) { qi++; renderQuiz(); }
+    else {
+      $("#quizUrl").textContent = "🏁 Final score: " + qScore + " / " + QUIZ.length +
+        (qScore === QUIZ.length ? " — flawless. Attackers hate you." :
+         qScore >= 6 ? " — sharp eyes. Keep reading domains right-to-left." :
+         qScore >= 4 ? " — getting there. The Learn tab shows every trick you missed." :
+         " — perfect reason to practise. Check the Learn tab, then run it back.");
+      $("#quizWhy").className = "quiz-why"; $("#quizNext").hidden = true;
+      $("#quizSafe").disabled = true; $("#quizPhish").disabled = true;
+      toast("Quiz finished: " + qScore + "/" + QUIZ.length + " 🎯");
+    }
+  });
+  $("#quizRestart").addEventListener("click", function () { qi = 0; qScore = 0; qStreak = 0; renderQuiz(); });
+  renderQuiz();
+
+  /* Learn cards */
+  var LEARN = [
+    ["🪤", "The subdomain costume", "Anyone can put any words before their own domain. Read right-to-left: the registered domain just before the first slash is the real owner — everything left of it is decoration.", "paypal.com.login-secure.xyz → owner: login-secure.xyz"],
+    ["👀", "Look-alike letters", "Digits and letter pairs impersonate real letters: 0 for o, 1 for l, rn for m, vv for w. Slow down and read brand domains character by character.", "g00gle · paypa1 · rnicrosoft"],
+    ["🏷️", "Brand glued in (combosquat)", "Attackers register domains with a brand plus a reassuring word. The brand does not own it — real pages live on the brand's own short domain.", "secure-appleid-verify.top ≠ apple.com"],
+    ["🎭", "The @ trick", "In a web address, everything before @ is a username the browser ignores. A famous name before the @ means nothing; the domain after it is the destination.", "netflix.com@evil.click → goes to evil.click"],
+    ["✂️", "Short links hide the end", "Shorteners bounce you to a destination you cannot see. Fine from people you trust, dangerous in surprise messages — expand first, or go direct.", "bit.ly/3xK9pQ2 → ???"],
+    ["🔒", "Https ≠ honest", "The padlock only means the connection is encrypted. Phishing sites get certificates too. Encryption protects your data on its way — possibly straight to a criminal.", "https://g00gle-login.top is still a phish"]
+  ];
+  $("#learnGrid").innerHTML = LEARN.map(function (c) {
+    return '<article class="learn"><div class="ic" aria-hidden="true">' + c[0] + "</div><h4>" + esc(c[1]) +
+      "</h4><p>" + esc(c[2]) + "</p><code>" + esc(c[3]) + "</code></article>";
+  }).join("");
+
+  /* Demo deep-links for screenshots / sharing: ?demo=phish|clean|quiz|learn */
+  var demo = new URLSearchParams(location.search).get("demo");
+  if (demo === "phish") { $("#urlInput").value = "https://paypal.com.login-secure.xyz/account/verify"; inspect($("#urlInput").value); }
+  else if (demo === "clean") { $("#urlInput").value = "https://accounts.google.com/signin"; inspect($("#urlInput").value); }
+  else if (demo === "quiz") { $$(".tab")[1].click(); }
+  else if (demo === "learn") { $$(".tab")[2].click(); }
+})();
+</script>
+</body>
+</html>
