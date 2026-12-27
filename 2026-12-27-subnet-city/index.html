@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Subnet City — See where your network lives</title>
+<meta name="description" content="A visual, offline subnet explorer: your network is a street, hosts are houses, broadcast is the town crier.">
+<style>
+:root{
+  --navy:#0b1530; --navy2:#12204a; --ink:#16213f; --paper:#fff8ea; --cream:#fdf3dc;
+  --gold:#e8b64c; --gold2:#c98f1f; --teal:#0f766e; --teal2:#14b8a6; --blue:#2563eb;
+  --rose:#e05260; --muted:#5b657d; --card:#ffffff; --line:#e7ddc4;
+  --shadow:0 18px 45px rgba(11,21,48,.18); --radius:20px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+html,body{overflow-x:hidden}body{margin:0;font-family:ui-rounded,"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;background:var(--cream);color:var(--ink);line-height:1.55}
+a{color:var(--blue)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:8px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px 70px}
+header.top{position:sticky;top:0;z-index:50;background:rgba(11,21,48,.94);backdrop-filter:blur(8px);color:#fff}
+.top-in{max-width:1180px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:11px;font-weight:800;font-size:1.15rem;letter-spacing:.2px;color:#fff;text-decoration:none}
+.logo svg{display:block}
+.logo small{display:block;font-weight:600;font-size:.68rem;color:#c9d4f5;letter-spacing:.14em;text-transform:uppercase}
+nav.tabs{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+nav.tabs button{background:transparent;border:1px solid rgba(255,255,255,.25);color:#e6ecff;padding:8px 15px;border-radius:999px;font:inherit;font-weight:700;font-size:.9rem;cursor:pointer;transition:background .2s,transform .15s}
+nav.tabs button:hover{background:rgba(255,255,255,.12)}
+nav.tabs button.active{background:var(--gold);border-color:var(--gold);color:#2a1d02}
+.badge-off{font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#9be8d8;border:1px solid rgba(155,232,216,.45);padding:5px 10px;border-radius:999px}
+.hero>*{min-width:0}.hero{padding:44px 0 8px;display:grid;grid-template-columns:1.05fr .95fr;gap:34px;align-items:start}
+.eyebrow{font-weight:800;letter-spacing:.16em;text-transform:uppercase;font-size:.74rem;color:var(--gold2)}
+h1{font-size:clamp(2.2rem,5vw,3.6rem);line-height:1.05;margin:.25em 0 .35em;color:var(--navy)}
+h1 .solid{color:var(--teal)}
+.lede{font-size:1.08rem;color:#39445f;max-width:34em;margin:0 0 22px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px}
+label.flabel{display:block;font-weight:800;font-size:.82rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:7px}
+.iprow{display:flex;gap:10px;align-items:stretch}
+.iprow input[type=text]{flex:1;min-width:0;font:inherit;font-size:1.25rem;font-weight:700;letter-spacing:.04em;padding:13px 16px;border:2px solid var(--line);border-radius:14px;background:#fffdf6;color:var(--ink)}
+.iprow input[type=text].bad{border-color:var(--rose);animation:shake .35s}
+@keyframes shake{20%{transform:translateX(-5px)}45%{transform:translateX(5px)}70%{transform:translateX(-3px)}}
+.prefixbox{display:flex;align-items:center;gap:4px;background:var(--navy);color:#fff;border-radius:14px;padding:0 16px;font-size:1.5rem;font-weight:800;min-width:96px;justify-content:center}
+.prefixbox span{color:var(--gold)}
+.slider-row{margin-top:20px}
+.slider-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.slider-head .hint{color:var(--muted);font-size:.88rem}
+input[type=range]{width:100%;accent-color:var(--gold2);height:34px;cursor:pointer}
+.ticks{display:flex;justify-content:space-between;color:var(--muted);font-size:.74rem;font-weight:700;margin-top:-4px}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.chip{font:inherit;font-weight:700;font-size:.86rem;padding:8px 13px;border-radius:999px;border:1.5px solid var(--line);background:#fffdf6;cursor:pointer;transition:transform .15s,border-color .15s}
+.chip:hover{transform:translateY(-2px);border-color:var(--gold)}
+.err{display:none;margin-top:12px;background:#fdecec;border:1px solid #f5c2c6;color:#8c1d28;border-radius:12px;padding:10px 14px;font-weight:600}
+.err.show{display:block}
+.story{margin-top:18px;background:#eefaf6;border:1px solid #bfe8db;border-radius:14px;padding:14px 16px;font-size:.98rem}
+.story b{color:var(--teal)}
+.btn{font:inherit;font-weight:800;border:none;border-radius:13px;padding:12px 20px;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn-gold{background:var(--gold);color:#2a1d02;box-shadow:0 8px 20px rgba(201,143,31,.35)}
+.btn-ghost{background:#fff;border:1.5px solid var(--line);color:var(--ink)}
+.btn-teal{background:var(--teal);color:#fff}
+/* ---------- city stage ---------- */
+.stage{min-height:470px;position:relative;border-radius:26px;overflow:hidden;box-shadow:var(--shadow);border:1px solid #22336b;background:linear-gradient(180deg,#0a1230 0%,#16265c 42%,#3b3a6e 68%,#8a5a63 86%,#d99a5b 100%);color:#fff}
+.stage .moon{position:absolute;top:26px;right:34px;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 38% 36%,#fffbe9,#f3dfa4 70%);box-shadow:0 0 42px 12px rgba(243,223,164,.45)}
+.star{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.8;animation:tw 2.6s ease-in-out infinite}
+@keyframes tw{50%{opacity:.25}}
+.skyline{position:absolute;left:0;right:0;bottom:190px;height:130px;opacity:.38}
+.street-sign{position:absolute;top:20px;left:22px;background:#0f766e;border:2.5px solid #d9f5ec;border-radius:10px;padding:8px 14px;font-weight:800;letter-spacing:.04em;box-shadow:0 10px 24px rgba(0,0,0,.35);z-index:5}
+.street-sign small{display:block;font-size:.64rem;letter-spacing:.18em;text-transform:uppercase;color:#b9f0e2;font-weight:700}
+.houses{position:absolute;left:10px;right:10px;bottom:96px;display:flex;align-items:flex-end;gap:5px;z-index:4}
+.house{flex:1 1 0;min-width:0;text-align:center;transition:transform .3s}
+.house .roof{height:0;border-left:50% solid transparent}
+.house svg{height:clamp(150px,20vw,215px);width:auto;max-width:100%;margin:0 auto;display:block;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
+.house .tag{font-size:.72rem;margin-top:2px;font-weight:800;letter-spacing:.03em;color:#ffe9b8;text-shadow:0 1px 4px #000;white-space:nowrap;overflow:hidden}
+.road{position:absolute;left:0;right:0;bottom:0;height:92px;background:linear-gradient(180deg,#2b3350,#171e38);z-index:3}
+.road::before{content:"";position:absolute;left:0;right:0;top:44px;height:6px;background:repeating-linear-gradient(90deg,#f5cf6b 0 44px,transparent 44px 84px);opacity:.9}
+.road-labels{position:absolute;left:16px;right:16px;bottom:10px;display:flex;justify-content:space-between;gap:8px;z-index:6;font-size:.78rem;font-weight:700}
+.road-labels span{background:rgba(8,13,34,.72);border:1px solid rgba(255,255,255,.22);padding:5px 10px;border-radius:999px;white-space:nowrap}
+.road-labels b{color:var(--gold)}
+.more-homes{position:absolute;right:20px;top:96px;z-index:5;background:rgba(8,13,34,.75);border:1px solid rgba(232,182,76,.6);color:#ffe9b8;font-weight:800;font-size:.8rem;padding:6px 12px;border-radius:999px}
+/* ---------- bits ---------- */
+.bits-panel{margin-top:26px}
+.bits{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px}
+.octet{display:flex;gap:4px}
+.bit{width:30px;height:40px;border-radius:8px;border:none;font:inherit;font-weight:800;font-size:.95rem;cursor:pointer;transition:transform .12s,background .2s;color:#fff}
+.bit:hover{transform:translateY(-3px)}
+.bit.net{background:linear-gradient(180deg,#f0c35e,#c98f1f);color:#2a1d02}
+.bit.host{background:linear-gradient(180deg,#2dd4bf,#0f766e)}
+.bit-legend{display:flex;gap:20px;flex-wrap:wrap;margin-top:12px;font-size:.9rem;font-weight:700}
+.dot{display:inline-block;width:13px;height:13px;border-radius:4px;margin-right:6px;vertical-align:-2px}
+/* ---------- stats ---------- */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin-top:26px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:0 8px 22px rgba(11,21,48,.07)}
+.stat .k{font-size:.72rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+.stat .v{font-size:1.28rem;font-weight:800;margin-top:3px;word-break:break-all}
+.stat .s{font-size:.86rem;color:var(--muted)}
+.stat.hero-stat{background:var(--navy);color:#fff;border-color:var(--navy)}
+.stat.hero-stat .k{color:#aebcf0}.stat.hero-stat .s{color:#c9d4f5}.stat.hero-stat .v{color:var(--gold)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;align-items:center}
+.history{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+section.block{margin-top:52px}
+h2{font-size:clamp(1.6rem,3.4vw,2.2rem);margin:0 0 6px;color:var(--navy)}
+.sub{color:#39445f;max-width:46em;margin:0 0 20px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+table{width:100%;border-collapse:collapse;font-size:.93rem}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+tr:hover td{background:#fff8e6}
+.splitbar{display:flex;height:44px;border-radius:12px;overflow:hidden;margin:14px 0 6px;border:1px solid var(--line)}
+.splitbar div{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:.8rem;min-width:0;overflow:hidden;white-space:nowrap}
+.verdict{border-radius:14px;padding:14px 16px;font-weight:700;margin-top:14px;display:none}
+.verdict.show{display:block}
+.verdict.yes{background:#e7f7ee;border:1px solid #a9dfc0;color:#14532d}
+.verdict.no{background:#fff3e0;border:1px solid #f2cf9b;color:#7c4a03}
+.learn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.learn{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 8px 22px rgba(11,21,48,.06)}
+.learn .icon{font-size:1.7rem}
+.learn h3{margin:.4em 0 .3em;color:var(--navy)}
+.learn p{margin:0;color:#39445f;font-size:.95rem}
+.quiz-opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.opt{font:inherit;text-align:left;font-weight:700;padding:15px 17px;border-radius:14px;border:2px solid var(--line);background:#fffdf6;cursor:pointer;transition:transform .12s,border-color .15s}
+.opt:hover:not(:disabled){transform:translateY(-2px);border-color:var(--gold)}
+.opt:disabled{color:var(--ink);opacity:1;cursor:default}
+.opt.right{border-color:var(--teal2);background:#e7f7ee}
+.opt.wrong{border-color:var(--rose);background:#fdecec}
+.quiz-meta{display:flex;gap:18px;flex-wrap:wrap;font-weight:800;color:var(--muted);font-size:.9rem}
+.quiz-meta b{color:var(--navy);font-size:1.05rem}
+footer{margin-top:64px;border-top:1px solid var(--line);padding-top:22px;color:var(--muted);font-size:.92rem;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,80px);background:var(--navy);color:#fff;font-weight:700;padding:13px 22px;border-radius:999px;box-shadow:var(--shadow);transition:transform .35s;z-index:99}
+.toast.show{transform:translate(-50%,0)}
+[hidden]{display:none!important}
+@media(max-width:900px){.hero{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.stage{min-height:400px}.house svg{height:118px}}
+@media(max-width:560px){.quiz-opts{grid-template-columns:1fr}.bit{width:24px;height:34px;font-size:.82rem}.road-labels{font-size:.66rem}.road-labels span{padding:4px 7px}.iprow input[type=text]{font-size:1.05rem}.prefixbox{min-width:78px;font-size:1.25rem}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="logo" href="#top" aria-label="Subnet City home">
+      <svg width="40" height="34" viewBox="0 0 40 34" aria-hidden="true"><path d="M4 16 12 7l8 9v13H4z" fill="#e8b64c"/><path d="M18 18l8-9 10 9v12H22V18z" fill="#14b8a6" opacity=".92"/><rect x="9" y="20" width="6" height="10" rx="2" fill="#0b1530"/><rect x="27" y="21" width="5" height="5" rx="1" fill="#fff3c4"/></svg>
+      <span>Subnet City<small>See where your network lives</small></span>
+    </a>
+    <nav class="tabs" aria-label="Sections">
+      <button data-tab="explore" class="active">Explore</button>
+      <button data-tab="split">Split the street</button>
+      <button data-tab="quiz">Quiz</button>
+      <button data-tab="learn">Learn</button>
+    </nav>
+    <span class="badge-off">100% offline</span>
+  </div>
+</header>
+
+<div class="wrap" id="top">
+  <div class="hero">
+    <div>
+      <p class="eyebrow">IPv4 subnetting, made visible</p>
+      <h1>Your network is a street. <span class="solid">Hosts are the houses.</span></h1>
+      <p class="lede">Type any IPv4 address, drag the prefix fence, and watch the street redraw itself — network signpost, usable homes, and the broadcast town crier at the far end. No sign-up, no network calls: everything is calculated on your device.</p>
+      <div class="panel">
+        <label class="flabel" for="ip">IPv4 address</label>
+        <div class="iprow">
+          <input type="text" id="ip" value="192.168.1.130" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="err">
+          <div class="prefixbox" aria-label="Prefix length">/<span id="prefixOut">26</span></div>
+        </div>
+        <div class="err" id="err" role="alert"></div>
+        <div class="slider-row">
+          <div class="slider-head">
+            <label class="flabel" for="prefix" style="margin:0">Prefix length — where the fence sits</label>
+            <span class="hint" id="fenceHint">26 network bits · 6 host bits</span>
+          </div>
+          <input type="range" id="prefix" min="0" max="32" step="1" value="26" aria-valuetext="/26">
+          <div class="ticks"><span>/0</span><span>/8</span><span>/16</span><span>/24</span><span>/32</span></div>
+        </div>
+        <div class="presets" aria-label="Presets">
+          <button class="chip" data-preset="192.168.1.130|24">🏠 Home LAN /24</button>
+          <button class="chip" data-preset="10.20.30.40|26">🏢 Office floor /26</button>
+          <button class="chip" data-preset="172.16.5.4|20">🏫 Campus /20</button>
+          <button class="chip" data-preset="192.168.100.1|30">🔗 Router link /30</button>
+          <button class="chip" data-preset="8.8.8.8|32">📍 Single host /32</button>
+        </div>
+        <div class="story" id="story" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="stage" id="stage" aria-label="Visualisation of the subnet as a city street">
+      <div class="moon"></div>
+      <div id="stars"></div>
+      <svg class="skyline" viewBox="0 0 800 150" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 150V90h55V55h40v45h50V30h45v70h55V65h40v35h60V20h40v80h55V50h45v50h55V35h40v65h60V70h45v30h60v50z" fill="#0a1230"/>
+      </svg>
+      <div class="street-sign"><small>Network street</small><span id="signText">192.168.1.128/26</span></div>
+      <div class="more-homes" id="moreHomes" hidden></div>
+      <div class="houses" id="houses"></div>
+      <div class="road"></div>
+      <div class="road-labels">
+        <span>🪧 Network <b id="lblNet">.128</b></span>
+        <span>🏠 Homes <b id="lblRange">.129 – .190</b></span>
+        <span>📣 Broadcast <b id="lblBcast">.191</b></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel bits-panel">
+    <label class="flabel">The 32 bits — tap any bit to move the fence there</label>
+    <div class="bits" id="bits" role="group" aria-label="32 address bits"></div>
+    <div class="bit-legend">
+      <span><span class="dot" style="background:#c98f1f"></span>Network bits — the street name (same for every house)</span>
+      <span><span class="dot" style="background:#0f766e"></span>Host bits — the house number (different per device)</span>
+    </div>
+  </div>
+
+  <div class="stats" id="stats" aria-live="polite"></div>
+  <div class="actions">
+    <button class="btn btn-gold" id="copyBtn">📋 Copy summary</button>
+    <button class="btn btn-ghost" id="randomBtn">🎲 Random address</button>
+    <span class="hint" style="color:var(--muted);font-size:.9rem">Recent streets you visited:</span>
+  </div>
+  <div class="history" id="history"></div>
+
+  <section class="block" id="split">
+    <h2>Split the street into neighbourhoods</h2>
+    <p class="sub">Borrowing host bits carves one street into equal smaller streets. Each borrowed bit doubles the neighbourhoods and halves the homes in each — that trade-off is the whole of subnetting.</p>
+    <div class="panel">
+      <label class="flabel" for="splitCount">Split current network into</label>
+      <div class="presets" id="splitBtns" style="margin-top:0">
+        <button class="chip" data-split="2">2 neighbourhoods</button>
+        <button class="chip" data-split="4">4 neighbourhoods</button>
+        <button class="chip" data-split="8">8 neighbourhoods</button>
+        <button class="chip" data-split="16">16 neighbourhoods</button>
+      </div>
+      <div class="splitbar" id="splitBar" aria-hidden="true"></div>
+      <p id="splitNote" style="font-weight:700;margin:4px 0 10px"></p>
+      <div style="overflow-x:auto">
+      <table aria-label="Subnet split results">
+        <thead><tr><th>#</th><th>Neighbourhood (CIDR)</th><th>Usable homes</th><th>Broadcast</th><th>Hosts</th></tr></thead>
+        <tbody id="splitBody"></tbody>
+      </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="same">
+    <h2>Do these two devices live on the same street?</h2>
+    <p class="sub">Same street means they can talk directly. Different streets means every packet needs a router — the city gate — to cross over.</p>
+    <div class="panel">
+      <label class="flabel" for="ip2">Second device address (compared using the prefix above)</label>
+      <div class="iprow">
+        <input type="text" id="ip2" value="192.168.1.190" inputmode="decimal" autocomplete="off" spellcheck="false">
+        <button class="btn btn-teal" id="sameBtn">Check</button>
+      </div>
+      <div class="verdict" id="sameVerdict" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="block" id="quiz">
+    <h2>Quiz: mayor of Subnet City</h2>
+    <p class="sub">Eight rounds. Find network streets, count homes, spot neighbours. Every answer explains itself, so a wrong pick still teaches you the trick.</p>
+    <div class="panel" id="quizPanel">
+      <div class="quiz-meta">
+        <span>Round <b id="qRound">–</b></span>
+        <span>Score <b id="qScore">0</b></span>
+        <span>Streak <b id="qStreak">0</b> 🔥</span>
+        <span>Best <b id="qBest">0</b></span>
+      </div>
+      <p id="qText" style="font-size:1.15rem;font-weight:800;margin:16px 0 0">Ready when you are.</p>
+      <div class="quiz-opts" id="qOpts"></div>
+      <div class="story" id="qWhy" hidden></div>
+      <div class="actions">
+        <button class="btn btn-gold" id="qStart">▶ Start quiz</button>
+        <button class="btn btn-ghost" id="qNext" hidden>Next round →</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="learn">
+    <h2>The four ideas behind every subnet</h2>
+    <p class="sub">If you remember the street, you can rebuild every formula on the spot — no cheat sheet needed.</p>
+    <div class="learn-grid">
+      <div class="learn"><div class="icon">🪧</div><h3>1. The signpost</h3><p>The <b>network address</b> is the street sign: host bits all zero. It names the street itself, so no device may live there. Find it by AND-ing the address with the mask.</p></div>
+      <div class="learn"><div class="icon">📣</div><h3>2. The town crier</h3><p>The <b>broadcast address</b> is the last house with a loudspeaker: host bits all one. Anything sent there reaches every device on the street at once.</p></div>
+      <div class="learn"><div class="icon">🏠</div><h3>3. Why “minus two”</h3><p>A block holds 2<sup>host bits</sup> addresses, but the signpost and the crier are spoken for — so usable homes = 2<sup>host bits</sup> − 2. A /26 has 6 host bits: 64 − 2 = <b>62 homes</b>.</p></div>
+      <div class="learn"><div class="icon">🚪</div><h3>4. The two exceptions</h3><p>A <b>/31</b> is a two-house lane between routers (RFC 3021) where both addresses are usable. A <b>/32</b> is a single house with its own signpost — used for loopbacks and firewall rules.</p></div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Subnet City — an original, offline learning tool. Addresses you type never leave this device.</span>
+    <span>Built by Abyaan Basit with AI assistance while learning.</span>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script id="subnet-city-core">
+"use strict";
+/* Subnet City core — pure IPv4 maths, no DOM. Also loaded by tests/test-subnet-city.js */
+(function (global) {
+  function parseIPv4(str) {
+    if (typeof str !== "string") return null;
+    var s = str.trim();
+    if (!s) return null;
+    var parts = s.split(".");
+    if (parts.length !== 4) return null;
+    var octets = [];
+    for (var i = 0; i < 4; i++) {
+      var p = parts[i];
+      if (!/^(0|[1-9][0-9]{0,2})$/.test(p)) return null; // no leading zeros, digits only
+      var n = Number(p);
+      if (n > 255) return null;
+      octets.push(n);
+    }
+    return octets;
+  }
+  function octetsToInt(o) {
+    return ((o[0] * 16777216) + (o[1] * 65536) + (o[2] * 256) + o[3]) >>> 0;
+  }
+  function intToIPv4(n) {
+    n = n >>> 0;
+    return [Math.floor(n / 16777216) % 256, Math.floor(n / 65536) % 256,
+            Math.floor(n / 256) % 256, n % 256].join(".");
+  }
+  function maskInt(prefix) {
+    if (prefix === 0) return 0;
+    return (0xFFFFFFFF << (32 - prefix)) >>> 0;
+  }
+  function classify(o) {
+    var a = o[0], b = o[1];
+    if (a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168))
+      return { kind: "Private (RFC 1918)", note: "For use inside your own network — never routed on the public internet." };
+    if (a === 127) return { kind: "Loopback", note: "This device talking to itself (localhost)." };
+    if (a === 169 && b === 254) return { kind: "Link-local", note: "Self-assigned when no DHCP server answered." };
+    if (a >= 224 && a <= 239) return { kind: "Multicast", note: "One-to-many group delivery, not a normal host address." };
+    if (a === 0) return { kind: "Reserved (0.0.0.0/8)", note: "\"This host on this network\" — not assignable as a normal address." };
+    if (a >= 240) return { kind: "Reserved", note: "Reserved for future use — not assignable to devices." };
+    if (a === 100 && b >= 64 && b <= 127) return { kind: "CGNAT shared space", note: "Carrier-grade NAT space (RFC 6598) used by ISPs." };
+    return { kind: "Public", note: "Routable on the public internet." };
+  }
+  function analyze(ipStr, prefix) {
+    var octets = parseIPv4(ipStr);
+    if (!octets) return { ok: false, error: "That is not a valid IPv4 address. Use four numbers 0–255 separated by dots, like 192.168.1.130." };
+    if (!Number.isInteger(prefix) || prefix < 0 || prefix > 32)
+      return { ok: false, error: "Prefix must be a whole number from 0 to 32." };
+    var ip = octetsToInt(octets);
+    var mask = maskInt(prefix);
+    var wildcard = (~mask) >>> 0;
+    var network = (ip & mask) >>> 0;
+    var broadcast = (network | wildcard) >>> 0;
+    var hostBits = 32 - prefix;
+    var total = Math.pow(2, hostBits);
+    var usable, first, last;
+    if (prefix === 32) { usable = 1; first = ip; last = ip; }
+    else if (prefix === 31) { usable = 2; first = network; last = broadcast; }
+    else { usable = total - 2; first = network + 1; last = broadcast - 1; }
+    var bits = "";
+    for (var i = 31; i >= 0; i--) bits += ((ip >>> i) & 1) ? "1" : "0";
+    var cls = classify(octets);
+    return {
+      ok: true, ip: intToIPv4(ip), prefix: prefix, cidr: intToIPv4(network) + "/" + prefix,
+      network: intToIPv4(network), broadcast: intToIPv4(broadcast),
+      firstUsable: intToIPv4(first), lastUsable: intToIPv4(last),
+      mask: intToIPv4(mask), wildcard: intToIPv4(wildcard),
+      hostBits: hostBits, networkBits: prefix, total: total, usable: usable,
+      blockSize: total, bits: bits, kind: cls.kind, kindNote: cls.note,
+      isNetworkAddress: ip === network && prefix < 31,
+      isBroadcastAddress: ip === broadcast && prefix < 31,
+      _networkInt: network, _broadcastInt: broadcast, _ipInt: ip
+    };
+  }
+  function splitSubnets(ipStr, prefix, count) {
+    var base = analyze(ipStr, prefix);
+    if (!base.ok) return base;
+    if (![2, 4, 8, 16, 32, 64].includes(count))
+      return { ok: false, error: "Split count must be a power of two (2, 4, 8, 16…)." };
+    var borrow = Math.log2(count);
+    var newPrefix = prefix + borrow;
+    if (newPrefix > 32)
+      return { ok: false, error: "A /" + prefix + " cannot be split into " + count + " — there are not enough host bits left to borrow." };
+    var size = Math.pow(2, 32 - newPrefix);
+    var rows = [];
+    for (var i = 0; i < count; i++) {
+      var net = base._networkInt + i * size;
+      var r = analyze(intToIPv4(net), newPrefix);
+      rows.push({ index: i + 1, cidr: r.cidr, network: r.network, broadcast: r.broadcast,
+                  firstUsable: r.firstUsable, lastUsable: r.lastUsable, usable: r.usable });
+    }
+    return { ok: true, newPrefix: newPrefix, borrow: borrow, rows: rows, parent: base.cidr };
+  }
+  function sameSubnet(ipA, ipB, prefix) {
+    var a = analyze(ipA, prefix), b = analyze(ipB, prefix);
+    if (!a.ok) return a;
+    if (!b.ok) return { ok: false, error: "The second address is not a valid IPv4 address." };
+    return { ok: true, same: a.network === b.network, networkA: a.network, networkB: b.network, prefix: prefix };
+  }
+  /* Quiz: rng is injectable so tests can seed it. */
+  function makeQuizQuestion(rng) {
+    rng = rng || Math.random;
+    var pools = [
+      { net: [192, 168], third: true }, { net: [10], third: false }, { net: [172, 16], third: true }
+    ];
+    var pool = pools[Math.floor(rng() * pools.length)];
+    var prefix = [24, 25, 26, 27, 28, 30][Math.floor(rng() * 6)];
+    var oct = pool.net.slice();
+    while (oct.length < 3) oct.push(Math.floor(rng() * 32));
+    oct.push(1 + Math.floor(rng() * 250));
+    var ip = oct.join(".");
+    var r = analyze(ip, prefix);
+    var type = Math.floor(rng() * 4);
+    var q, answer, why, wrongs = [];
+    function shift(addr, delta) {
+      var o = parseIPv4(addr); return intToIPv4((octetsToInt(o) + delta) >>> 0);
+    }
+    if (type === 0) {
+      q = "Which street (network address) does " + ip + "/" + prefix + " live on?";
+      answer = r.network;
+      wrongs = [shift(r.network, r.total), shift(r.network, -r.total), r.broadcast];
+      why = "Keep the first " + prefix + " bits, zero the " + r.hostBits + " host bits: " + ip + " AND " + r.mask + " = " + r.network + ".";
+    } else if (type === 1) {
+      q = "What is the broadcast address of " + r.cidr + "?";
+      answer = r.broadcast;
+      wrongs = [r.lastUsable, shift(r.broadcast, r.total), r.network];
+      why = "Set every host bit to 1: the last address in the block is " + r.broadcast + ". Usable homes end one before it, at " + r.lastUsable + ".";
+    } else if (type === 2) {
+      q = "How many usable host addresses does a /" + prefix + " give you?";
+      answer = String(r.usable);
+      wrongs = [String(r.total), String(r.usable * 2 + 2), String(Math.max(0, r.usable / 2 - 1))];
+      why = (32 - prefix) + " host bits → 2^" + (32 - prefix) + " = " + r.total + " addresses, minus network and broadcast = " + r.usable + " usable.";
+    } else {
+      var neighbour = shift(r.firstUsable, Math.min(3, Math.max(0, r.usable - 1)));
+      var outsider = shift(r.broadcast, 1 + Math.floor(rng() * 20));
+      var askSame = rng() < 0.5;
+      var other = askSame ? neighbour : outsider;
+      q = "Device A is " + ip + "/" + prefix + ". Device B is " + other + ". Same street, or is a router needed?";
+      answer = askSame ? "Same street — direct talk" : "Different streets — router needed";
+      wrongs = [askSame ? "Different streets — router needed" : "Same street — direct talk",
+                "Same street, but only via broadcast", "It depends on the MAC address"];
+      why = askSame
+        ? "Both share network " + r.network + "/" + prefix + ", so they talk directly."
+        : ip + " is on " + r.network + "/" + prefix + " but " + other + " is outside that block, so a router (default gateway) must carry the packets.";
+    }
+    var options = [answer].concat(wrongs.filter(function (w, i, arr) { return w !== answer && arr.indexOf(w) === i; }));
+    while (options.length < 4) options.push(shift(r.network, r.total * (options.length + 2)));
+    options = options.slice(0, 4);
+    for (var i = options.length - 1; i > 0; i--) {
+      var j = Math.floor(rng() * (i + 1)); var t = options[i]; options[i] = options[j]; options[j] = t;
+    }
+    return { question: q, options: options, answer: answer, why: why };
+  }
+  global.SubnetCity = { parseIPv4: parseIPv4, intToIPv4: intToIPv4, octetsToInt: octetsToInt,
+    analyze: analyze, splitSubnets: splitSubnets, sameSubnet: sameSubnet, makeQuizQuestion: makeQuizQuestion };
+})(typeof globalThis !== "undefined" ? globalThis : this);
+</script>
+
+<script>
+"use strict";
+(function () {
+  var SC = window.SubnetCity;
+  var $ = function (id) { return document.getElementById(id); };
+  var fmt = function (n) { return n.toLocaleString("en-GB"); };
+  var state = { split: 4, lastGood: null };
+
+  /* stars */
+  var stars = $("stars"), seed = 7;
+  for (var i = 0; i < 46; i++) {
+    seed = (seed * 16807) % 2147483647;
+    var s = document.createElement("span"); s.className = "star";
+    s.style.left = (seed % 96) + "%"; s.style.top = (4 + (seed % 34)) + "%";
+    s.style.animationDelay = ((seed % 26) / 10) + "s";
+    stars.appendChild(s);
+  }
+
+  function houseSVG(kind, hue) {
+    var body = kind === "sign" ? "#14532d" : kind === "crier" ? "#7c2d3e" : "hsl(" + hue + ",45%,88%)";
+    var roof = kind === "sign" ? "#e8b64c" : kind === "crier" ? "#e05260" : "hsl(" + hue + ",55%,42%)";
+    var win = "#ffd76b";
+    var extra = kind === "crier"
+      ? '<path d="M50 2 L86 18 L50 34 Z" fill="#e8b64c"/><rect x="47" y="0" width="5" height="42" fill="#f5e6c4"/>'
+      : kind === "sign"
+      ? '<rect x="24" y="86" width="52" height="24" rx="4" fill="#0f766e" stroke="#d9f5ec" stroke-width="3"/>'
+      : '<rect x="40" y="104" width="20" height="42" rx="8" fill="#5b3a29"/>';
+    return '<svg viewBox="0 0 100 152" aria-hidden="true">' +
+      '<rect x="70" y="34" width="12" height="30" rx="3" fill="#8a5a63"/>' +
+      '<rect x="12" y="66" width="76" height="80" rx="6" fill="' + body + '"/>' +
+      '<path d="M4 72 L50 30 L96 72 Z" fill="' + roof + '"/>' +
+      '<rect x="24" y="84" width="16" height="18" rx="3" fill="' + win + '"/>' +
+      '<rect x="60" y="84" width="16" height="18" rx="3" fill="' + win + '" opacity=".85"/>' +
+      '<circle cx="50" cy="56" r="8" fill="#fff3c4"/>' + extra + "</svg>";
+  }
+
+  function shortAddr(addr) { var p = addr.split("."); return "." + p[2] + "." + p[3]; }
+  function lastOctet(addr) { return "." + addr.split(".")[3]; }
+
+  function renderCity(r) {
+    $("signText").textContent = r.cidr;
+    $("lblNet").textContent = lastOctet(r.network);
+    $("lblBcast").textContent = lastOctet(r.broadcast);
+    $("lblRange").textContent = r.prefix >= 31
+      ? lastOctet(r.firstUsable) + " – " + lastOctet(r.lastUsable)
+      : lastOctet(r.firstUsable) + " – " + lastOctet(r.lastUsable);
+    var total = r.total;
+    var shown = Math.min(total, 7);
+    var html = "";
+    for (var i = 0; i < shown; i++) {
+      var kind, tag;
+      if (r.prefix === 32) { kind = "home"; tag = "the house"; }
+      else if (i === 0 && r.prefix < 31) { kind = "sign"; tag = "network"; }
+      else if (i === shown - 1 && r.prefix < 31) { kind = "crier"; tag = "broadcast"; }
+      else { kind = "home"; tag = i === 1 ? "first" : (i === shown - 2 && total <= 7 ? "last" : ""); }
+      var hue = 210 + ((i * 37) % 90) - 45;
+      html += '<div class="house">' + houseSVG(kind, hue) + '<div class="tag">' + tag + "</div></div>";
+    }
+    $("houses").innerHTML = html;
+    var more = $("moreHomes");
+    if (total > shown) {
+      more.hidden = false;
+      more.textContent = "🏘️ " + fmt(total) + " addresses on this street — showing " + shown;
+    } else more.hidden = true;
+  }
+
+  function renderBits(r) {
+    var html = "";
+    for (var o = 0; o < 4; o++) {
+      html += '<div class="octet">';
+      for (var b = 0; b < 8; b++) {
+        var idx = o * 8 + b;
+        html += '<button class="bit ' + (idx < r.prefix ? "net" : "host") + '" data-bit="' + (idx + 1) +
+          '" title="Set prefix to /' + (idx + 1) + '" aria-label="Bit ' + (idx + 1) + ", " +
+          (idx < r.prefix ? "network" : "host") + ' bit, value ' + r.bits[idx] + '">' + r.bits[idx] + "</button>";
+      }
+      html += "</div>";
+    }
+    $("bits").innerHTML = html;
+    Array.prototype.forEach.call($("bits").querySelectorAll(".bit"), function (btn) {
+      btn.addEventListener("click", function () {
+        $("prefix").value = btn.getAttribute("data-bit");
+        update();
+      });
+    });
+  }
+
+  function stat(k, v, s, hero) {
+    return '<div class="stat' + (hero ? " hero-stat" : "") + '"><div class="k">' + k +
+      '</div><div class="v">' + v + '</div><div class="s">' + s + "</div></div>";
+  }
+  function renderStats(r) {
+    $("stats").innerHTML =
+      stat("🪧 Network street", r.cidr, "Signpost — names the street itself", true) +
+      stat("🏠 Usable homes", fmt(r.usable), r.firstUsable + " → " + r.lastUsable) +
+      stat("📣 Broadcast", r.broadcast, "Town crier — reaches every house") +
+      stat("🧱 Subnet mask", r.mask, r.networkBits + " ones, then " + r.hostBits + " zeros") +
+      stat("🃏 Wildcard mask", r.wildcard, "Mask flipped — used in ACLs & OSPF") +
+      stat("📦 Block size", fmt(r.total), "Total addresses (2^" + r.hostBits + ")") +
+      stat("🌍 Address type", r.kind, r.kindNote) +
+      stat("📏 Fence position", "/" + r.prefix, r.networkBits + " network bits · " + r.hostBits + " host bits");
+  }
+
+  function renderSplit(r) {
+    var res = SC.splitSubnets(r.ip, r.prefix, state.split);
+    var bar = $("splitBar"), body = $("splitBody"), note = $("splitNote");
+    var colours = ["#0f766e", "#2563eb", "#7c3aed", "#c2410c", "#be185d", "#0369a1", "#4d7c0f", "#a16207",
+                   "#0e7490", "#6d28d9", "#b91c1c", "#15803d", "#1d4ed8", "#9333ea", "#c026d3", "#65a30d"];
+    if (!res.ok) {
+      bar.innerHTML = ""; body.innerHTML = "";
+      note.textContent = "⚠️ " + res.error + " Try a smaller split, or drag the prefix fence left first.";
+      return;
+    }
+    note.textContent = res.parent + " → " + state.split + " neighbourhoods of /" + res.newPrefix +
+      " (borrowed " + res.borrow + " bit" + (res.borrow > 1 ? "s" : "") + "). Each holds " +
+      fmt(res.rows[0].usable) + " usable homes.";
+    bar.innerHTML = res.rows.map(function (row, i) {
+      return '<div style="flex:1;background:' + colours[i % colours.length] + '">' +
+        (state.split <= 8 ? shortAddr(row.network) : "") + "</div>";
+    }).join("");
+    body.innerHTML = res.rows.map(function (row) {
+      return "<tr><td>" + row.index + "</td><td><b>" + row.cidr + "</b></td><td>" +
+        row.firstUsable + " → " + row.lastUsable + "</td><td>" + row.broadcast +
+        "</td><td>" + fmt(row.usable) + "</td></tr>";
+    }).join("");
+  }
+
+  function storyFor(r) {
+    var warn = "";
+    if (r.isNetworkAddress) warn = " ⚠️ Careful: this address <b>is</b> the signpost itself — no device can use it.";
+    if (r.isBroadcastAddress) warn = " ⚠️ Careful: this address <b>is</b> the town crier — no device can use it.";
+    if (r.prefix === 31) warn = " This is a /31 two-house lane: both addresses are usable (RFC 3021).";
+    if (r.prefix === 32) warn = " This is a /32: one single house with its own signpost.";
+    return "📍 <b>" + r.ip + "/" + r.prefix + "</b> lives on street <b>" + r.network + "</b>. " +
+      "Homes run from <b>" + r.firstUsable + "</b> to <b>" + r.lastUsable + "</b> (" + fmt(r.usable) +
+      " usable), and the town crier shouts from <b>" + r.broadcast + "</b>." + warn;
+  }
+
+  function loadHistory() {
+    try { return JSON.parse(localStorage.getItem("subnet-city-history") || "[]"); } catch (e) { return []; }
+  }
+  function saveHistory(cidr) {
+    try {
+      var h = loadHistory().filter(function (x) { return x !== cidr; });
+      h.unshift(cidr); h = h.slice(0, 6);
+      localStorage.setItem("subnet-city-history", JSON.stringify(h));
+      renderHistory();
+    } catch (e) { /* private mode: history simply does not persist */ }
+  }
+  function renderHistory() {
+    $("history").innerHTML = loadHistory().map(function (c) {
+      return '<button class="chip" data-hist="' + c + '">' + c + "</button>";
+    }).join("");
+    Array.prototype.forEach.call($("history").querySelectorAll("[data-hist]"), function (btn) {
+      btn.addEventListener("click", function () {
+        var parts = btn.getAttribute("data-hist").split("/");
+        $("ip").value = parts[0]; $("prefix").value = parts[1]; update();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+  }
+
+  var toastTimer = null;
+  function toast(msg) {
+    var t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2400);
+  }
+
+  function update() {
+    var ip = $("ip").value, prefix = Number($("prefix").value);
+    $("prefixOut").textContent = prefix;
+    $("prefix").setAttribute("aria-valuetext", "/" + prefix);
+    $("fenceHint").textContent = prefix + " network bits · " + (32 - prefix) + " host bits";
+    var r = SC.analyze(ip, prefix);
+    var err = $("err"), input = $("ip");
+    if (!r.ok) {
+      err.textContent = "⚠️ " + r.error; err.classList.add("show");
+      input.classList.add("bad");
+      setTimeout(function () { input.classList.remove("bad"); }, 400);
+      return;
+    }
+    err.classList.remove("show");
+    state.lastGood = r;
+    $("story").innerHTML = storyFor(r);
+    renderCity(r); renderBits(r); renderStats(r); renderSplit(r);
+  }
+
+  $("ip").addEventListener("input", update);
+  $("prefix").addEventListener("input", update);
+  $("ip").addEventListener("change", function () { if (state.lastGood) saveHistory(state.lastGood.cidr); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-preset]"), function (btn) {
+    btn.addEventListener("click", function () {
+      var p = btn.getAttribute("data-preset").split("|");
+      $("ip").value = p[0]; $("prefix").value = p[1]; update();
+      if (state.lastGood) saveHistory(state.lastGood.cidr);
+    });
+  });
+  Array.prototype.forEach.call($("splitBtns").querySelectorAll("[data-split]"), function (btn) {
+    btn.addEventListener("click", function () {
+      state.split = Number(btn.getAttribute("data-split"));
+      if (state.lastGood) renderSplit(state.lastGood);
+    });
+  });
+  $("randomBtn").addEventListener("click", function () {
+    var pools = [[192, 168], [10], [172, 16], [172, 31]];
+    var oct = pools[Math.floor(Math.random() * pools.length)].slice();
+    while (oct.length < 4) oct.push(Math.floor(Math.random() * 256));
+    $("ip").value = oct.join(".");
+    $("prefix").value = [20, 22, 24, 25, 26, 27, 28, 30][Math.floor(Math.random() * 8)];
+    update(); if (state.lastGood) saveHistory(state.lastGood.cidr);
+  });
+  $("copyBtn").addEventListener("click", function () {
+    var r = state.lastGood; if (!r) return;
+    var text = "Subnet City summary\nAddress: " + r.ip + "/" + r.prefix +
+      "\nNetwork: " + r.cidr + "\nUsable: " + r.firstUsable + " - " + r.lastUsable +
+      " (" + fmt(r.usable) + " hosts)\nBroadcast: " + r.broadcast +
+      "\nMask: " + r.mask + "  Wildcard: " + r.wildcard + "\nType: " + r.kind;
+    function done() { toast("✅ Summary copied — paste it anywhere."); saveHistory(r.cidr); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { toast("Copy blocked by the browser — select the stats manually."); });
+    } else toast("Clipboard unavailable in this browser.");
+  });
+
+  function checkSame() {
+    var r = state.lastGood; if (!r) return;
+    var res = SC.sameSubnet(r.ip, $("ip2").value, r.prefix);
+    var v = $("sameVerdict"); v.classList.add("show");
+    if (!res.ok) { v.className = "verdict show no"; v.textContent = "⚠️ " + res.error; return; }
+    if (res.same) {
+      v.className = "verdict show yes";
+      v.textContent = "✅ Same street (" + res.networkA + "/" + res.prefix + ") — these devices can talk directly, no router needed.";
+    } else {
+      v.className = "verdict show no";
+      v.textContent = "🚪 Different streets: " + r.ip + " is on " + res.networkA + "/" + res.prefix +
+        ", the other device is on " + res.networkB + "/" + res.prefix + ". A router (default gateway) must carry packets between them.";
+    }
+  }
+  $("sameBtn").addEventListener("click", checkSame);
+  $("ip2").addEventListener("keydown", function (e) { if (e.key === "Enter") checkSame(); });
+
+  /* tabs scroll to sections */
+  Array.prototype.forEach.call(document.querySelectorAll("nav.tabs button"), function (btn) {
+    btn.addEventListener("click", function () {
+      Array.prototype.forEach.call(document.querySelectorAll("nav.tabs button"), function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      var target = { explore: "top", split: "split", quiz: "quiz", learn: "learn" }[btn.getAttribute("data-tab")];
+      document.getElementById(target).scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+
+  /* quiz */
+  var quiz = { round: 0, score: 0, streak: 0, best: 0, current: null, answered: false };
+  try { quiz.best = Number(localStorage.getItem("subnet-city-best") || 0); } catch (e) {}
+  $("qBest").textContent = quiz.best;
+  function quizMeta() {
+    $("qRound").textContent = quiz.round ? quiz.round + " / 8" : "–";
+    $("qScore").textContent = quiz.score;
+    $("qStreak").textContent = quiz.streak;
+    $("qBest").textContent = quiz.best;
+  }
+  function nextQuestion() {
+    if (quiz.round >= 8) {
+      $("qText").textContent = "🏆 Final score: " + quiz.score + " / 8" +
+        (quiz.score === 8 ? " — perfect mayor of Subnet City!" :
+         quiz.score >= 6 ? " — the city is in good hands." :
+         quiz.score >= 4 ? " — solid start; the street metaphor is sinking in." :
+         " — every mayor started somewhere. Try again!");
+      $("qOpts").innerHTML = ""; $("qWhy").hidden = true;
+      $("qNext").hidden = true; $("qStart").hidden = false; $("qStart").textContent = "↻ Play again";
+      if (quiz.score > quiz.best) {
+        quiz.best = quiz.score;
+        try { localStorage.setItem("subnet-city-best", String(quiz.best)); } catch (e) {}
+      }
+      quiz.round = 0; quizMeta(); return;
+    }
+    quiz.round++; quiz.answered = false;
+    quiz.current = SC.makeQuizQuestion();
+    $("qText").textContent = quiz.current.question;
+    $("qWhy").hidden = true; $("qNext").hidden = true;
+    $("qOpts").innerHTML = quiz.current.options.map(function (o) {
+      return '<button class="opt">' + o + "</button>";
+    }).join("");
+    Array.prototype.forEach.call($("qOpts").querySelectorAll(".opt"), function (btn) {
+      btn.addEventListener("click", function () {
+        if (quiz.answered) return; quiz.answered = true;
+        var right = btn.textContent === quiz.current.answer;
+        Array.prototype.forEach.call($("qOpts").querySelectorAll(".opt"), function (b) {
+          b.disabled = true;
+          if (b.textContent === quiz.current.answer) b.classList.add("right");
+        });
+        if (!right) btn.classList.add("wrong");
+        if (right) { quiz.score++; quiz.streak++; } else quiz.streak = 0;
+        var why = $("qWhy"); why.hidden = false;
+        why.innerHTML = (right ? "✅ <b>Correct.</b> " : "💡 <b>Not quite.</b> ") + quiz.current.why;
+        $("qNext").hidden = false;
+        $("qNext").textContent = quiz.round >= 8 ? "See final score 🏆" : "Next round →";
+        quizMeta();
+      });
+    });
+    quizMeta();
+  }
+  $("qStart").addEventListener("click", function () {
+    quiz.round = 0; quiz.score = 0; quiz.streak = 0;
+    $("qStart").hidden = true; nextQuestion();
+  });
+  $("qNext").addEventListener("click", nextQuestion);
+
+  renderHistory();
+  update();
+  checkSame();
+})();
+</script>
+</body>
+</html>
