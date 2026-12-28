@@ -26,6 +26,7 @@ Every night a new mini game, web app, or Android utility is researched and built
 | 1 | 25 Dec 2026 | 🏍️ [Parcel Phadda](2026-12-25-parcel-phadda/) | 3D game + Android APK | Scooter delivery race vs 3 rivals — V8 graphics update: reflective canal water, god rays, petals, 60 FPS adaptive quality |
 | 2 | 26 Dec 2026 | 🔍 [LinkLens](2026-12-26-linklens/) | Web app | Offline phishing-link inspector + spot-the-phish quiz — real domain revealed, 16 tricks scored, nothing is ever visited |
 | 3 | 27 Dec 2026 | 🏘️ [Subnet City](2026-12-27-subnet-city/) | Web app | Subnetting as a city street — signpost, houses, town crier; prefix slider, split neighbourhoods, mayor quiz, 100% offline |
+| 4 | 28 Dec 2026 | ☕ [Chai Overflow!](2026-12-28-chai-overflow/) | Funny game | One-button hold-to-pour dhaba game — release early for the kettle drip, land in the green band, serve 8 cups, flood = 0; 100% offline |
 
 ## 🏆 Graduated projects
 
