@@ -6,7 +6,7 @@ something twice, spaced out, is how it actually sticks.
 
 **▶ Live:** https://recallgarden.vercel.app
 
-![Menu](screenshots/01-menu-desktop.png)
+![Menu](screenshots/01-menu-desktop.svg)
 
 ## Why it works this way
 
@@ -46,15 +46,33 @@ three well-supported learning ideas:
   text-PDF incl. Chrome/Skia CID-font PDFs/photo), the game identifies the subject, extracts quality-checked
   MCQs locally, and saves a playable exam deck on your device. Optional
   bring-your-own-key AI enhance (Gemini/OpenAI); no key is built in and notes
-  never leave the device unless you explicitly use your own key.
+  never leave the device unless you explicitly use your own key. If a question's
+  answer is missing from the notes, a built-in knowledge base resolves common
+  terms locally, and a user-triggered Wikipedia lookup (only the term/question
+  is sent, never your notes) can find the rest — source-tagged in the preview,
+  and weak evidence is refused rather than guessed.
   See `ARCHITECTURE-notes-import.md`.
-- **Offline by default, one file** — no accounts, no tracking, no embedded
-  API keys. Just open `index.html`.
+- **👤 Guest or Google account** — Guest mode is fully local/offline and
+  nothing is locked. Optional Google login (Supabase Auth) keeps each user's
+  notes, decks, XP and mastery separate and syncs them across devices via
+  Supabase Postgres with Row Level Security (each user only ever sees their
+  own rows). Duplicate notes are detected by content hash — re-adding shows
+  "These notes are already added" with a Replace option instead of making a
+  second copy. Saved decks delete by long-press (or the 🗑 button). Setup:
+  `SUPABASE-SETUP.md` + `supabase/schema.sql`. Until a Supabase project URL +
+  anon (public) key are configured, the Google button explains setup is
+  pending and Guest mode carries on.
+- **Offline by default, one file** — no tracking, no embedded API keys or
+  secrets. Just open `index.html` (Google redirect needs the live site or
+  localhost; Guest works from a file too).
 
-![Quiz](screenshots/02-quiz-desktop.png)
-![Results](screenshots/03-results-desktop.png)
-![Mobile](screenshots/04-menu-mobile.png)
-![Import notes](screenshots/06-import-desktop.png)
+![Quiz](screenshots/02-quiz-desktop.svg)
+![Results](screenshots/03-results-desktop.svg)
+![Mobile](screenshots/04-menu-mobile.svg)
+![Import notes](screenshots/06-import-desktop.svg)
+![Account](screenshots/08-account-mobile.svg)
+![Duplicate notes blocked](screenshots/10-duplicate-mobile.svg)
+![Long-press delete](screenshots/11-delete-mobile.svg)
 
 ## How to run
 
@@ -89,6 +107,8 @@ All controls live in one bottom dock, so nothing overlaps the garden.
 ```bash
 node tests/test-recall-garden.js   # logic + 3D surface tests
 node tests/test-notes-import.js    # notes/PDF extraction + MCQ tests
+node tests/test-accounts-sync.js   # guest migration, namespaces, duplicates,
+                                   # long-press, Supabase merge (fake rows)
 ```
 
 Plus an in-browser autotest (`index.html?autotest=1`) that plays a full run

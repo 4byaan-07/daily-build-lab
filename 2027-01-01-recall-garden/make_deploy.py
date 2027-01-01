@@ -15,9 +15,15 @@ loader=f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport
 const bytes=new Uint8Array(bufs.reduce((a,b)=>a+b.byteLength,0));let o=0;for(const b of bufs){{bytes.set(new Uint8Array(b),o);o+=b.byteLength}}
 if(crypto.subtle){{const hh=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');if(hh!=='{h}')throw 0}}
 document.open();document.write(new TextDecoder().decode(bytes));document.close();
-if(location.hash)document.querySelector(location.hash)?.scrollIntoView();
-}}catch(e){{document.body.innerHTML='<p>Could not load. <button onclick="location.reload()">Try again</button></p>'}}}})();
+try{{if(/^#[A-Za-z][\\w-]*$/.test(location.hash))document.querySelector(location.hash)?.scrollIntoView()}}catch(_){{}}
+}}catch(e){{document.body.innerHTML='<p>Could not load. <button id="rg-retry">Try again</button></p>';document.getElementById('rg-retry').addEventListener('click',()=>location.reload())}}}})();
 </script></body></html>"""
 (deploy/"index.html").write_text(loader)
+(deploy/"vercel.json").write_text('{"headers":[{"source":"/(.*)","headers":['
+  '{"key":"X-Content-Type-Options","value":"nosniff"},'
+  '{"key":"X-Frame-Options","value":"DENY"},'
+  '{"key":"Referrer-Policy","value":"strict-origin-when-cross-origin"},'
+  '{"key":"Permissions-Policy","value":"camera=(), microphone=(), geolocation=(), payment=()"},'
+  '{"key":"Cache-Control","value":"public, max-age=0, must-revalidate"}]}]}')
 assert hashlib.sha256(b"".join((deploy/f"part-{i}.txt").read_bytes() for i in range(len(parts)))).hexdigest()==h
 print(f"deploy ready: {len(parts)} parts, sha256 {h}")

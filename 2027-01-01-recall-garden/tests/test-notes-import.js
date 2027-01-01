@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const core = html.split('/*CORE-START*/')[1].split('/*CORE-END*/')[0];
-const api = new Function(core + ';return {classifyNotes,extractFacts,makeMcqs,validateMcq,parseExistingMcqs,pdfTextFromRaw,pdfExtractText,notesReadability,escapeHtml,DECKS};')();
+const api = new Function(core + ';return {classifyNotes,extractFacts,makeMcqs,validateMcq,parseExistingMcqs,parseMcqBlocks,pdfTextFromRaw,pdfExtractText,notesReadability,escapeHtml,DECKS,pickAnswerByEvidence,extractPending,knowledgeFor};')();
 let pass = 0, fail = 0;
 const ok = (name, cond) => { console.log((cond ? 'ok  ' : 'FAIL') + ' ' + name); cond ? pass++ : fail++; };
 
@@ -39,12 +39,67 @@ const pdfText = api.pdfTextFromRaw(pdfRaw);
 ok('pdf Tj/TJ text extracted', /Photosynthesis/.test(pdfText) && /Chlorophyll/.test(pdfText));
 
 ok('escapeHtml neutralizes markup', api.escapeHtml('<img onerror="x">') === '&lt;img onerror=&quot;x&quot;&gt;');
-ok('no API key persisted to storage', !/store\.set\('[^']*key/i.test(html) && !/localStorage\.setItem\([^)]*key/i.test(html));
-ok('BYO fetch only to Gemini/OpenAI', (html.match(/await fetch\(/g)||[]).length === 2
-  && html.includes('generativelanguage.googleapis.com') && html.includes('api.openai.com'));
+ok('no API key persisted to storage', !/store\.set\('[^']*key/i.test(html)
+  && !/localStorage\.setItem\([^)]*ai-key/i.test(html)
+  && !/setItem\([^)]*\bkey\b\s*\)/.test(html));
+ok('fetch only BYO AI + keyless answer lookup endpoints', (html.match(/await fetch\(/g)||[]).length === 4
+  && html.includes('generativelanguage.googleapis.com') && html.includes('api.openai.com')
+  && html.includes('en.wikipedia.org/api/rest_v1/page/summary/')
+  && html.includes('en.wikipedia.org/w/api.php'));
+ok('online lookup is user-triggered only', html.includes('btn-find-answers')
+  && /Find answers \+ make MCQs/.test(html));
+const missing = api.makeMcqs('What is ransomware?\nQ1: Which planet is closest to the Sun?\nA) Venus\nB) Mercury\nC) Mars\nD) Earth', 20);
+ok('answer missing from notes resolved from built-in knowledge',
+  missing.questions.some(q => /ransomware/i.test(q.q) && q.src && !api.validateMcq(q)));
+ok('unanswered existing MCQ queued for online lookup',
+  missing.pending.some(x => x.kind === 'mcq' && x.o.length === 4));
+ok('evidence picker chooses supported option, refuses weak evidence',
+  api.pickAnswerByEvidence(['Venus','Mercury','Mars','Earth'],
+    'Mercury is the smallest planet and the closest planet to the Sun.') === 1
+  && api.pickAnswerByEvidence(['Venus','Mercury','Mars','Earth'], 'Some unrelated text.') === -1);
+ok('sticky save bar above dock', /#save-row\{position:sticky/.test(html));
+ok('save+play has error surface + quota guard',
+  html.includes('quiz screen did not open') && html.includes('storage full tha'));
 ok('import UI present', html.includes('id="dropzone"') && html.includes('id="btn-save-play"') && html.includes('id="preview-list"'));
-ok('custom decks in localStorage', html.includes("store.get('customDecks'") && html.includes("store.set('customDecks'"));
+ok('custom decks in per-user localStorage namespace', html.includes("store.get('customDecks'")
+  && html.includes("userStorageKey(currentUser.id,'customDecks')"));
 
+
+/* block-aware MCQ parsing: numbered, multi-line options, unlabelled answer */
+const stressLike = [
+ 'Multiple Choice Questions',
+ '1. Which function is safe to call in C++?',
+ 'A) Returning',
+ 'int& bound to a local variable',
+ 'B) Returning std::string_view from a temporary',
+ 'C) Returning std::unique_ptr<int> allocated with new inside the function',
+ 'D) delete[] on a single-object new pointer',
+ 'Returning std::unique_ptr<int> allocated with new inside the function',
+ '2. Let f(x) = x2/3. Which statement is true at x = 0?',
+ 'A) f is differentiable',
+ 'B) f is continuous, and the tangent line is vertical',
+ 'C) f is discontinuous due to a removable singularity',
+ 'D) f prime exists and equals infinity',
+ 'f is continuous, and the tangent line is vertical',
+ 'Page 1 of 2'].join('\n');
+const sb = api.parseMcqBlocks(stressLike);
+ok('block parser keeps multi-line options together', sb.blocks.length===2
+  && sb.blocks[0].o[0]==='Returning int& bound to a local variable');
+ok('unlabelled answer line matched to option (answer_index)',
+  sb.blocks[0].a===2 && sb.blocks[0].answer_index===2 && sb.blocks[1].a===1);
+ok('no A-D labels leak into options/questions',
+  sb.blocks.every(b=>!b.o.some(o=>/^[A-D]\)/.test(o)) && !/\s[A-D]\)\s/.test(b.q)));
+ok('MCQ blocks removed from residual (distractors never become facts)',
+  !/removable singularity/.test(sb.residual) && api.makeMcqs(stressLike,20).facts===0);
+ok('existing MCQs not forced into reverse-flashcard templates',
+  api.makeMcqs(stressLike,20).questions.length===2
+  && api.makeMcqs(stressLike,20).questions.every(q=>!/Which term means|What is [A-D]\)/.test(q.q)));
+ok('validator rejects leaked label + truncated fragment options',
+  !!api.validateMcq({q:'Which term means: :unique_ptr<int> allocated?',o:['B) f','x y','z w','v u'],a:0})
+  && !!api.validateMcq({q:'What is B) On?',o:['aa bb','cc dd','ee ff','gg hh'],a:0}));
+ok('validator verifies source_span + answer_index',
+  (()=>{const q=api.parseExistingMcqs(stressLike)[0];
+    return !api.validateMcq(q) && !!api.validateMcq({...q,a:(q.a+1)%4});})());
 
 (async () => {
   /* synthetic Chrome/Skia-style CID PDF: hex Tj + ToUnicode CMap + Flate */
@@ -90,8 +145,8 @@ ok('custom decks in localStorage', html.includes("store.get('customDecks'") && h
   ok('mobile import buttons full width', /\.import-row\{flex-direction:column/.test(html));
 
   /* Abyaan's real PDF regression — local only, never committed/published */
-  const realPdf = require('path').join(process.env.HOME||'', 'workspace/user/files/DOC-20261231-WA0000_1_lxad.pdf');
-  if (fs.existsSync(realPdf)) {
+  const realPdf = process.env.RECALL_GARDEN_REAL_PDF || '';
+  if (realPdf && fs.existsSync(realPdf)) {
     const t = await api.pdfExtractText(new Uint8Array(fs.readFileSync(realPdf)));
     const r = api.makeMcqs(t, 20);
     ok('real PDF readable text >5000 chars', t.length > 5000 && api.notesReadability(t) > 0.9);
@@ -99,6 +154,22 @@ ok('custom decks in localStorage', html.includes("store.get('customDecks'") && h
     ok('real PDF generates >=10 MCQs', r.questions.length >= 10);
     console.log('  real PDF:', t.length, 'chars,', r.category.name, r.category.confidence+'%,', r.questions.length, 'MCQs');
   } else console.log('  (real PDF fixture not present, skipped)');
+
+
+  /* Abyaan stress-test PDF regression — local only, never published */
+  const stressPdf = process.env.RECALL_GARDEN_STRESS_PDF || '';
+  if (stressPdf && fs.existsSync(stressPdf)) {
+    const t = await api.pdfExtractText(new Uint8Array(fs.readFileSync(stressPdf)));
+    const r = api.makeMcqs(t, 20);
+    const expected = ['B','B','B','C','C','C','C','B','C','B'];
+    ok('stress PDF: exactly 10 existing MCQs, 0 mined facts', r.questions.length===10 && r.facts===0);
+    ok('stress PDF: all answer mappings match PDF answer lines',
+      r.questions.every((q,i)=>'ABCD'[q.a]===expected[i]));
+    ok('stress PDF: no label leaks / truncated options',
+      r.questions.every(q=>!api.validateMcq(q) && !q.o.some(o=>/^[A-D]\)|^:/.test(o))));
+    console.log('  stress PDF:', r.questions.length, 'MCQs, answers',
+      r.questions.map(q=>'ABCD'[q.a]).join(''));
+  } else console.log('  (stress PDF fixture not present, skipped)');
 
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

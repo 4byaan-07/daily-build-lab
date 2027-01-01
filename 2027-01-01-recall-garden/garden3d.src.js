@@ -580,10 +580,11 @@ function setGrowths(growths){
      resizes are debounced, so layout/buffer stay put while scrolling;
    - refresh rate locks after ~2s of samples instead of chasing EMA.
    Graphics/settings themselves never change. */
-const dprCap = Math.min(devicePixelRatio||1, innerWidth<700 ? 1.5 : 2);
+const modestHW = (navigator.hardwareConcurrency||8) <= 4 || (navigator.deviceMemory||8) <= 4;
+const dprCap = Math.min(devicePixelRatio||1, innerWidth<700 ? (modestHW ? 1.25 : 1.5) : 2);
 let pixelRatio = dprCap, frameEMA = 16.7, costEMA = 4;
 let refreshHz = 60, budgetMs = 1000/60, refreshSamples = 0, refreshLocked = false;
-let slowScore = 0, ratioChanges = 0, adaptCooldown = performance.now() + 2500;
+let slowScore = 0, ratioChanges = 0, adaptCooldown = performance.now() + 1200;
 let cssW = innerWidth, cssH = innerHeight;
 function applySize(){
   renderer.setPixelRatio(pixelRatio);
@@ -630,7 +631,7 @@ function renderFrame(now){
   }
   /* deterministic shadow refresh: every frame at <=90Hz, every 2nd at 120Hz+
      (a wall-clock 16.6ms gate jittered between frames and flickered shadows) */
-  if (++frameNo % (refreshHz > 90 ? 2 : 1) === 0) renderer.shadowMap.needsUpdate = true;
+  if (++frameNo % (refreshHz > 90 ? 3 : refreshHz > 60 ? 2 : 1) === 0) renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
 }
 function loop(now){
@@ -652,24 +653,35 @@ function loop(now){
     slowScore = interval > budgetMs*1.35 ? slowScore + 1 : Math.max(0, slowScore - 2);
   }
   costEMA = costEMA*.95 + cost*.05;
-  if (now > adaptCooldown && slowScore >= 90 && ratioChanges < 3 && pixelRatio > 1){
-    pixelRatio = Math.max(1, Math.round((pixelRatio - .2)*100)/100);
-    ratioChanges++; slowScore = 0; adaptCooldown = now + 3000;
+  if (now > adaptCooldown && slowScore >= 40 && ratioChanges < 4 && pixelRatio > .85){
+    pixelRatio = Math.max(.85, Math.round((pixelRatio - .2)*100)/100);
+    ratioChanges++; slowScore = 0; adaptCooldown = now + 2500;
     applySize(); /* monotonic step-down only: ratio never climbs back */
   }
 }
-function start(){ if (!running && motionOn && !document.hidden){ running = true; lastT = performance.now(); loop.prev = 0; raf = requestAnimationFrame(loop); } }
+let modalPaused = false;
+function start(){ if (!running && motionOn && !document.hidden && !scrollPaused && !modalPaused){ running = true; lastT = performance.now(); loop.prev = 0; raf = requestAnimationFrame(loop); } }
 function stop(){ running = false; cancelAnimationFrame(raf); }
 document.addEventListener('visibilitychange', ()=>{ document.hidden ? stop() : start(); });
+let scrollPaused = false, scrollTimer = 0, scrollCount = 0;
+addEventListener('scroll', ()=>{
+  if (!motionOn) return;
+  scrollCount++;
+  if (!scrollPaused){ scrollPaused = true; stop(); }
+  clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(()=>{ scrollPaused = false; start(); }, 140);
+}, {passive:true});
 
 window.RecallGarden3D = {
   ready: true, species: SPECIES.slice(), plantCount: plants.length,
   grassBlades: GRASS_N, setGrowths,
   setMotion(on){ motionOn = !!on && !reduced; on ? start() : (stop(), renderFrame(performance.now())); },
+  /* modal/sheet open: stop rendering behind it (same graphics, fewer wasted frames) */
+  setPaused(on){ modalPaused = !!on; modalPaused ? stop() : start(); },
   stats(){ return {pixelRatio, refreshHz, fps:Math.round(1000/Math.max(frameEMA,.1)),
     frameMs:Math.round(frameEMA*10)/10, costMs:Math.round(costEMA*10)/10,
     triangles: renderer.info.render.triangles, calls: renderer.info.render.calls,
-    ratioChanges, refreshLocked, refreshSamples, slowScore, cssW, cssH}; }
+    ratioChanges, refreshLocked, refreshSamples, slowScore, cssW, cssH, scrollPaused, modalPaused}; }
 };
 document.body.classList.add('garden3d-on');
 /* honour growths requested before the bundle finished loading */

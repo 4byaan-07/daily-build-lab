@@ -26,7 +26,9 @@ loader = (
     'const bin=atob("' + gz_b64 + '");'
     "const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));"
     "const code=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();"
-    "(0,eval)(code);"
+    "const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));"
+    "const sc=document.createElement('script');sc.src=url;"
+    "sc.onload=()=>URL.revokeObjectURL(url);document.head.appendChild(sc);"
     "}catch(e){console.warn('3D garden unavailable, SVG fallback stays',e);}})();"
 )
 
