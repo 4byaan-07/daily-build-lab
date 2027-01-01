@@ -31,6 +31,7 @@ Every night a new mini game, web app, or Android utility is researched and built
 | 6 | 30 Dec 2026 | 🥊 [Gully Fight Club](2026-12-30-gully-fight-club/) | Funny fighting game | 1v1 cartoon street fighter — best of 3, punch/kick/block/jump/tray special, 3-2-1-FIGHT countdown, announcer + music, paint-splatter hall, phone controller controls, 100% offline |
 
 | 7 | 31 Dec 2026 | 🎆 [Fireworks Atelier](2026-12-31-fireworks-atelier/) | 3D & Visual Lab + Android APK | Design your own aerial shell, launch it over a night harbour, choreograph a 12-beat show; midnight APK show, 100% offline |
+| 8 | 1 Jan 2027 | 🌻 [Recall Garden](2027-01-01-recall-garden/) | Quiz / learning game | Correct answers bloom a 3D garden, missed questions return after 3 others (spaced retrieval); 60 questions, 5 decks, 3 modes, 100% offline; live: https://recallgarden.vercel.app |
 
 ## 🏆 Graduated projects
 
