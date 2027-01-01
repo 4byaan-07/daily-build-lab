@@ -332,8 +332,11 @@ footer{position:relative;z-index:2;text-align:center;padding:8px 18px;margin:0 a
 .import-card details{margin-top:14px;background:#f7fbff;border:1px solid #e2eefb;border-radius:14px;padding:12px 14px}
 .import-card summary{cursor:pointer;font-weight:800;color:var(--blue);min-height:40px;display:flex;align-items:center}
 .privacy-note{font-size:.82rem!important;margin-top:10px!important}
-@media (max-width:640px){.import-card{padding:16px;border-radius:22px}.import-row .btn{flex:1}
- .import-row input[type=text]{flex:1 1 100%}}
+@media (max-width:640px){.import-card{padding:16px;border-radius:22px}
+ .import-row{flex-direction:column;align-items:stretch}
+ .import-row .btn{flex:none;width:100%;min-height:52px;border-radius:16px;white-space:normal}
+ .import-row .chip{align-self:flex-start}
+ .import-row input[type=text]{flex:none;width:100%}}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
 }
@@ -675,15 +678,23 @@ function classifyNotes(text){
 }
 function cleanTerm(t){ return String(t||'').replace(/^\s*(?:[-*•]\s+|\d+[.)]\s+)/,'').replace(/\s+/g,' ').trim().replace(/[.:;]+$/,''); }
 function extractFacts(text){
+  text = String(text||'').replace(/:\s*\n\s*/g,': ').replace(/\n(?=[a-z])/g,' ');
   var facts = [], seen = {};
-  function add(term, def, source){
+  function add(term, def, source, prio){
     term = cleanTerm(term); def = cleanTerm(def);
-    if (term.length < 2 || term.length > 60 || def.length < 12 || def.length > 220) return;
-    if (/^(it|this|that|they|he|she|we|the|a|an)$/i.test(term)) return;
+    if (term.length < 2 || term.length > 60 || def.length < 25 || def.length > 220) return;
+    if (term.split(/\s+/).length > 6) return;
+    if (/^(it|this|that|they|he|she|we|the|a|an|what|why|how|when|where|which)$/i.test(term)) return;
     if (/\b(is|are|was|were|means)\b/i.test(term)) return;
+    if (/[?]$/.test(def) || /,$/.test(def) || /^(and|or|but|so|then)\b/i.test(def)) return;
+    if (/\b(an|the|a|to|from|of|and|or|with|for|in|on)$/i.test(def)) return;
+    if (/^(you|your|this|that|these|those|important|remember|example|note|definition)\b/i.test(term)) return;
+    if ((def.match(/\(/g)||[]).length !== (def.match(/\)/g)||[]).length) return;
+    if (/\?$/.test(term) || /-$/.test(term)) return;
+    if ((def.match(/[A-Za-z]/g)||[]).length < 20) return;
     var k = term.toLowerCase(); if (seen[k]) return;
     var dk = def.toLowerCase().slice(0,60); if (seen['d:'+dk]) return; seen[k]=1; seen['d:'+dk]=1;
-    facts.push({term:term, def:def, source:source || (term + ' — ' + def)});
+    facts.push({term:term, def:def, prio:prio||0, source:source || (term + ' — ' + def)});
   }
   String(text||'').split(/\n+/).forEach(function(line){
     var m;
@@ -692,10 +703,35 @@ function extractFacts(text){
       add(m[1], m[2].replace(/\.$/,''), line.trim());
   });
   /* definitions inside paragraphs */
-  String(text||'').replace(/\s+/g,' ').split(/(?<=[.!?])\s+/).forEach(function(sent){
+  String(text||'').replace(/-\n/g,'-').replace(/\s+/g,' ').split(/(?<=[.!?])\s+/).forEach(function(sent){
     var m = sent.match(/^([A-Z][A-Za-z0-9 ()\/-]{1,50}?)\s+(?:is|are|means|refers to)\s+(.{12,200})\.?$/);
     if (m) add(m[1], m[2], sent.trim());
   });
+
+  /* prose / PDF patterns: Definition: ..., headings, called/known as */
+  var lines = String(text||'').split(/\n+/).map(function(l){return l.trim();}).filter(Boolean);
+  lines.forEach(function(line, i){
+    var m;
+    if ((m = line.match(/^definition\s*[:\-]\s*(.{12,220})$/i))){
+      var inner = m[1].match(/^([A-Z][A-Za-z0-9 ()\/-]{1,50}?)\s+(?:is|are|means|refers to)\s+(.{12,200})\.?$/i);
+      if (inner) add(inner[1], inner[2], line, 3);
+      else {
+        /* term from previous heading line */
+        for (var j=i-1;j>=Math.max(0,i-3);j--){
+          var h = lines[j].replace(/^\d+\s+/,'').replace(/^what (?:is|are)\s+/i,'').replace(/\?$/,'').trim();
+          if (h.length>=3 && h.length<=50 && /^[A-Z]/.test(h)){ add(h, m[1].replace(/\.$/,''), line, 3); break; }
+        }
+      }
+    }
+    if ((m = line.match(/^([A-Z][A-Za-z0-9 ()\/-]{2,50}?)\s*[—–]\s*(.{12,220})$/))) add(m[1], m[2], line);
+  });
+  String(text||'').replace(/\s+/g,' ').split(/(?<=[.!?])\s+/).forEach(function(sent){
+    var m;
+    if ((m = sent.match(/^(.{12,180}?)\.\s*(?:this|it) is called\s+([A-Z][A-Za-z0-9 ()\/-]{2,50})\.?$/i))) add(m[2], m[1], sent.trim());
+    else if ((m = sent.match(/^([A-Z][A-Za-z0-9 ()\/-]{2,50}?)\s+(?:protects|prevents|detects|monitors|controls|converts|stores|releases|speeds up|absorbs|contains|includes)\s+(.{12,180})\.?$/)))
+      add(m[1], sent.replace(/\.$/,''), sent.trim());
+  });
+  facts.sort(function(a,b){ return (b.prio-a.prio) || (b.def.length-a.def.length); });
   return facts;
 }
 function parseExistingMcqs(text){
@@ -763,6 +799,187 @@ function pdfTextFromRaw(raw){
       out.push(parts.map(function(x){ return unesc(x.slice(1,-1)); }).join('')); }
   }
   return out.join('\n').replace(/[ \t]{2,}/g,' ').trim();
+}
+/* ---- robust PDF text extraction (Chrome/Skia CID fonts, ToUnicode, Flate) ---- */
+function pdfParseCMap(txt){
+  var map = {}, m;
+  function uni(hex){ var s=''; for (var i=0;i+3<hex.length+1;i+=4){ if(i+4<=hex.length) s+=String.fromCharCode(parseInt(hex.substr(i,4),16)); } return s; }
+  var bf = /beginbfchar([\s\S]*?)endbfchar/g;
+  while ((m = bf.exec(txt))){
+    var re = /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g, x;
+    while ((x = re.exec(m[1]))) map[parseInt(x[1],16)] = uni(x[2]);
+  }
+  var br = /beginbfrange([\s\S]*?)endbfrange/g;
+  while ((m = br.exec(txt))){
+    var re2 = /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(?:<([0-9A-Fa-f]+)>|\[([^\]]*)\])/g, x2;
+    while ((x2 = re2.exec(m[1]))){
+      var lo = parseInt(x2[1],16), hi = parseInt(x2[2],16);
+      if (x2[3]){ var base = parseInt(x2[3].slice(-4),16), pre = x2[3].slice(0,-4);
+        for (var c=lo;c<=hi && c-lo<10000;c++) map[c] = uni(pre + (base + c - lo).toString(16).padStart(4,'0')); }
+      else if (x2[4]){ var vals = x2[4].match(/<([0-9A-Fa-f]+)>/g) || [];
+        vals.forEach(function(v,i){ map[lo+i] = uni(v.slice(1,-1)); }); }
+    }
+  }
+  return map;
+}
+function pdfDecodeBytes(bytes, cmap){
+  var out = '', i = 0;
+  if (bytes.length>=2 && bytes[0]===0xFE && bytes[1]===0xFF){
+    for (i=2;i+1<bytes.length;i+=2) out += String.fromCharCode((bytes[i]<<8)|bytes[i+1]);
+    return out;
+  }
+  var hasMap = cmap && Object.keys(cmap).length;
+  while (i < bytes.length){
+    if (hasMap && i+1 < bytes.length){
+      var code2 = (bytes[i]<<8)|bytes[i+1];
+      if (cmap[code2] !== undefined){ out += cmap[code2]; i+=2; continue; }
+    }
+    if (hasMap && cmap[bytes[i]] !== undefined){ out += cmap[bytes[i]]; i++; continue; }
+    if (hasMap && i+1 < bytes.length){ i+=2; continue; } /* unknown CID: skip, never garble */
+    out += String.fromCharCode(bytes[i]); i++;
+  }
+  return out;
+}
+function pdfLiteralBytes(tok){
+  var inner = tok.slice(1,-1), bytes = [];
+  for (var i=0;i<inner.length;i++){
+    var c = inner[i];
+    if (c === '\\' && i+1 < inner.length){
+      var n = inner[++i];
+      if (n==='n') bytes.push(10); else if (n==='r') bytes.push(13); else if (n==='t') bytes.push(9);
+      else if (n>='0' && n<='7'){ var oct=n; while (oct.length<3 && inner[i+1]>='0' && inner[i+1]<='7') oct+=inner[++i]; bytes.push(parseInt(oct,8)&255); }
+      else if (n==='\n' || n==='\r'){ if (n==='\r' && inner[i+1]==='\n') i++; }
+      else bytes.push(n.charCodeAt(0)&255);
+    } else bytes.push(c.charCodeAt(0)&255);
+  }
+  return bytes;
+}
+function pdfHexBytes(hex){
+  hex = hex.replace(/\s+/g,''); if (hex.length%2) hex += '0';
+  var bytes=[]; for (var i=0;i<hex.length;i+=2) bytes.push(parseInt(hex.substr(i,2),16));
+  return bytes;
+}
+async function pdfInflate(bytes){
+  if (typeof DecompressionStream === 'undefined') return null;
+  for (var fmt of ['deflate','deflate-raw']){
+    try{
+      var out = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream(fmt))).arrayBuffer();
+      return new Uint8Array(out);
+    }catch(e){}
+  }
+  return null;
+}
+async function pdfExtractText(buf){
+  var bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  var raw = ''; for (var i=0;i<bytes.length;i+=8192) raw += String.fromCharCode.apply(null, bytes.subarray(i,i+8192));
+  var objects = {}, re = /(\d+)\s+\d+\s+obj\b/g, m, starts = [];
+  while ((m = re.exec(raw))) starts.push({num:+m[1], at:m.index, bodyAt:re.lastIndex});
+  starts.forEach(function(o, idx){
+    var end = raw.indexOf('endobj', o.bodyAt);
+    if (end === -1) end = idx+1<starts.length ? starts[idx+1].at : raw.length;
+    var body = raw.slice(o.bodyAt, end), stream = null, dict = body;
+    var sm = body.match(/stream\r?\n/);
+    if (sm){
+      dict = body.slice(0, sm.index);
+      var sStart = o.bodyAt + sm.index + sm[0].length;
+      var lenM = dict.match(/\/Length\s+(\d+)/), sEnd;
+      if (lenM && sStart + (+lenM[1]) <= bytes.length) sEnd = sStart + (+lenM[1]);
+      else { sEnd = raw.indexOf('endstream', sStart); while (sEnd>sStart && (raw[sEnd-1]==='\n'||raw[sEnd-1]==='\r')) sEnd--; }
+      stream = bytes.slice(sStart, sEnd);
+    }
+    objects[o.num] = {dict:dict, stream:stream, text:null};
+  });
+  async function objText(num){
+    var o = objects[num]; if (!o) return '';
+    if (o.text !== null) return o.text;
+    if (!o.stream){ o.text=''; return ''; }
+    var data = o.stream;
+    if (/FlateDecode/.test(o.dict)){ var inf = await pdfInflate(data); if (inf) data = inf; }
+    var t=''; for (var i=0;i<data.length;i+=8192) t += String.fromCharCode.apply(null, data.subarray(i,i+8192));
+    o.text = t; return t;
+  }
+  /* font object -> ToUnicode cmap */
+  var fontCmaps = {};
+  for (var num in objects){
+    var tu = objects[num].dict.match(/\/ToUnicode\s+(\d+)\s+\d+\s+R/);
+    if (tu) fontCmaps[num] = pdfParseCMap(await objText(+tu[1]));
+  }
+  /* page order via Kids tree, fallback appearance order */
+  var pageNums = [];
+  (function walk(num, depth){
+    var o = objects[num]; if (!o || depth>10) return;
+    if (/\/Type\s*\/Page(?![a-z])/.test(o.dict)){ pageNums.push(num); return; }
+    var kids = o.dict.match(/\/Kids\s*\[([^\]]*)\]/);
+    if (kids){ var refs = kids[1].match(/(\d+)\s+\d+\s+R/g)||[];
+      refs.forEach(function(r){ walk(+r.split(/\s+/)[0], depth+1); }); }
+  })(Object.keys(objects).map(Number).find(function(n){
+    return /\/Type\s*\/Pages/.test(objects[n].dict) && !/\/Parent/.test(objects[n].dict); }) || -1, 0);
+  if (!pageNums.length) pageNums = Object.keys(objects).map(Number)
+    .filter(function(n){ return /\/Type\s*\/Page(?![a-z])/.test(objects[n].dict); });
+  var pages = [];
+  for (var p=0;p<pageNums.length;p++){
+    var page = objects[pageNums[p]], dict = page.dict;
+    var resRef = dict.match(/\/Resources\s+(\d+)\s+\d+\s+R/);
+    var resDict = resRef && objects[+resRef[1]] ? objects[+resRef[1]].dict : dict;
+    var fonts = {}, fm, fre = /\/(F\w*)\s+(\d+)\s+\d+\s+R/g;
+    var fontSection = resDict.match(/\/Font\s*<<([\s\S]*?)>>/);
+    var scan = fontSection ? fontSection[1] : resDict;
+    while ((fm = fre.exec(scan))) fonts[fm[1]] = fontCmaps[+fm[2]] || null;
+    var contentRefs = [], cm = dict.match(/\/Contents\s+(\d+)\s+\d+\s+R/);
+    var cmArr = dict.match(/\/Contents\s*\[([^\]]*)\]/);
+    if (cmArr) contentRefs = (cmArr[1].match(/(\d+)\s+\d+\s+R/g)||[]).map(function(r){return +r.split(/\s+/)[0];});
+    else if (cm) contentRefs = [+cm[1]];
+    var text = '';
+    for (var ci=0;ci<contentRefs.length;ci++){
+      var content = await objText(contentRefs[ci]);
+      var curFont = null, lastY = null;
+      var tokRe = /\/(F\w*)\s+[\d.]+\s+Tf|(-?[\d.]+)\s+(-?[\d.]+)\s+Td|(-?[\d.]+)\s+(-?[\d.]+)\s+TD|1\s+0\s+0\s+-?1\s+(-?[\d.]+)\s+(-?[\d.]+)\s+Tm|T\*|\[(?:\\.|[^\]])*\]\s*TJ|<([0-9A-Fa-f\s]+)>\s*(?:Tj|'|")|\((?:\\.|[^()\\])*\)\s*(?:Tj|'|")|\bET\b/g;
+      var t;
+      while ((t = tokRe.exec(content))){
+        var tok = t[0];
+        if (t[1]){ curFont = fonts[t[1]] || null; continue; }
+        if (tok === 'ET'){ if (text && !/\n$/.test(text)) text += '\n'; lastY=null; continue; }
+        if (tok === 'T*'){ text += '\n'; continue; }
+        if (/\sT[dD]$/.test(tok)){
+          var dy = parseFloat(t[3] !== undefined ? t[3] : t[5]);
+          if (Math.abs(dy) > 2 && text && !/\n$/.test(text)) text += '\n';
+          continue;
+        }
+        if (/\sTm$/.test(tok)){
+          var y = parseFloat(t[7]);
+          if (lastY !== null && Math.abs(y-lastY) > 2 && text && !/\n$/.test(text)) text += '\n';
+          lastY = y; continue;
+        }
+        if (/\]\s*TJ$/.test(tok)){
+          var inner = tok.slice(1, tok.lastIndexOf(']')), partRe = /<([0-9A-Fa-f\s]+)>|\((?:\\.|[^()\\])*\)|(-?[\d.]+)/g, pm;
+          while ((pm = partRe.exec(inner))){
+            if (pm[1] !== undefined) text += pdfDecodeBytes(pdfHexBytes(pm[1]), curFont);
+            else if (pm[2] !== undefined){ if (parseFloat(pm[2]) < -200 && text && !/\s$/.test(text)) text += ' '; }
+            else text += pdfDecodeBytes(pdfLiteralBytes(pm[0]), curFont);
+          }
+          continue;
+        }
+        if (t[8] !== undefined){ text += pdfDecodeBytes(pdfHexBytes(t[8]), curFont); continue; }
+        if (tok[0] === '(') text += pdfDecodeBytes(pdfLiteralBytes(tok.replace(/\s*(?:Tj|'|")$/,'')), curFont);
+      }
+    }
+    pages.push(text.replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim());
+  }
+  var joined = pages.filter(Boolean).join('\n\n');
+  if (joined.replace(/\s/g,'').length >= 40) return joined;
+  /* fallback: any content-like stream, literal strings only */
+  var fallback = [];
+  for (var n2 in objects){
+    if (!objects[n2].stream || /\/FontFile|\/Image|\/ObjStm/.test(objects[n2].dict)) continue;
+    var tx = await objText(+n2);
+    if (/\bTj\b|\bTJ\b/.test(tx)) fallback.push(pdfTextFromRaw(tx));
+  }
+  return fallback.join('\n').trim();
+}
+function notesReadability(text){
+  var t = String(text||''); if (!t.length) return 0;
+  var good = (t.match(/[A-Za-z0-9 ,.:;!?()'’\-]/g)||[]).length;
+  return good / t.length;
 }
 /*CORE-END*/
 
@@ -1142,7 +1359,7 @@ function pdfTextFromRaw(raw){
   }
   function extractFromNotes(){
     var text = $('notes-text').value.trim();
-    if (text.length < 80){ setImportStatus('Notes bohat short hain — thora aur text paste karo (kam az kam kuch definitions).'); return; }
+    if (text.length < 40){ setImportStatus('Notes bohat short hain — thora aur text paste karo (kam az kam kuch definitions).'); return; }
     var res = makeMcqs(text, 20);
     importState.questions = res.questions; importState.category = res.category;
     var badge = $('cat-badge'); badge.hidden = false;
@@ -1190,24 +1407,7 @@ function pdfTextFromRaw(raw){
     if (play){ state.modeId = keep.length >= 10 ? 'run' : 'calm'; startRun(); }
   }
   async function pdfToText(file){
-    var buf = new Uint8Array(await file.arrayBuffer());
-    var raw = new TextDecoder('latin1').decode(buf);
-    var texts = [pdfTextFromRaw(raw)];
-    /* try inflating FlateDecode streams */
-    var streamRe = /stream\r?\n/g, m;
-    while ((m = streamRe.exec(raw))){
-      var start = m.index + m[0].length, end = raw.indexOf('endstream', start);
-      if (end === -1) break;
-      var bytes = buf.slice(start, end);
-      for (var fmt of ['deflate','deflate-raw']){
-        try{
-          var ds = new DecompressionStream(fmt);
-          var out = await new Response(new Blob([bytes]).stream().pipeThrough(ds)).text();
-          texts.push(pdfTextFromRaw(out)); break;
-        }catch(e){}
-      }
-    }
-    return texts.join('\n').trim();
+    return pdfExtractText(new Uint8Array(await file.arrayBuffer()));
   }
   async function handleNotesFile(file){
     if (!file) return;
@@ -1215,7 +1415,7 @@ function pdfTextFromRaw(raw){
     try{
       if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf'){
         var t = await pdfToText(file);
-        if (t.length < 40){ setImportStatus('Is PDF se text nahi mila (scanned PDF lagta hai) — photo upload ya text paste karo.'); return; }
+        if (t.length < 40 || notesReadability(t) < 0.75){ setImportStatus('Is PDF se readable text nahi mila (scanned PDF lagta hai) — photo upload ya text paste karo.'); return; }
         $('notes-text').value = t.slice(0, 60000); extractFromNotes();
       } else if (/^image\//.test(file.type)){
         if ('TextDetector' in window){
@@ -1231,6 +1431,7 @@ function pdfTextFromRaw(raw){
     }catch(e){ setImportStatus('File read nahi ho saki: ' + e.message); }
   }
   $('btn-extract').addEventListener('click', extractFromNotes);
+  $('notes-text').addEventListener('paste', function(){ setTimeout(extractFromNotes, 60); });
   $('btn-sample').addEventListener('click', function(){ $('notes-text').value = SAMPLE_NOTES; extractFromNotes(); });
   $('btn-save-play').addEventListener('click', function(){ saveImportedDeck(true); });
   $('btn-save-only').addEventListener('click', function(){ saveImportedDeck(false); });

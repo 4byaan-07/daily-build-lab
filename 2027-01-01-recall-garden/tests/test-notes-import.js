@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const core = html.split('/*CORE-START*/')[1].split('/*CORE-END*/')[0];
-const api = new Function(core + ';return {classifyNotes,extractFacts,makeMcqs,validateMcq,parseExistingMcqs,pdfTextFromRaw,escapeHtml,DECKS};')();
+const api = new Function(core + ';return {classifyNotes,extractFacts,makeMcqs,validateMcq,parseExistingMcqs,pdfTextFromRaw,pdfExtractText,notesReadability,escapeHtml,DECKS};')();
 let pass = 0, fail = 0;
 const ok = (name, cond) => { console.log((cond ? 'ok  ' : 'FAIL') + ' ' + name); cond ? pass++ : fail++; };
 
@@ -45,5 +45,61 @@ ok('BYO fetch only to Gemini/OpenAI', (html.match(/await fetch\(/g)||[]).length 
 ok('import UI present', html.includes('id="dropzone"') && html.includes('id="btn-save-play"') && html.includes('id="preview-list"'));
 ok('custom decks in localStorage', html.includes("store.get('customDecks'") && html.includes("store.set('customDecks'"));
 
-console.log(`\n${pass} passed, ${fail} failed`);
-process.exit(fail ? 1 : 0);
+
+(async () => {
+  /* synthetic Chrome/Skia-style CID PDF: hex Tj + ToUnicode CMap + Flate */
+  const zlib = require('zlib');
+  const cmap = '/CIDInit begin begincmap 1 begincodespacerange <0000> <FFFF> endcodespacerange ' +
+    '2 beginbfchar <0003> <0020> <002E> <002E> endbfchar ' +
+    '2 beginbfrange <0024> <003C> <0041> <0044> <005C> <0061> endbfrange endcmap end';
+  const enc = t => [...t].map(c => c===' ' ? '0003' : c==='.' ? '002E' :
+    (c>='A'&&c<='Z' ? (0x24 + c.charCodeAt(0)-65) : 0x44 + c.charCodeAt(0)-97).toString(16).padStart(4,'0').toUpperCase())
+    .map(h => '<'+h+'> Tj').join('\n');
+  const content = 'BT /F5 14 Tf 1 0 0 -1 60 100 Tm\n' +
+    enc('Malware is malicious software designed to harm a computer system.') + '\nET\n' +
+    'BT /F5 14 Tf 1 0 0 -1 60 140 Tm\n' +
+    enc('Phishing is a fraudulent attempt to steal passwords from users.') + '\nET';
+  const stream = body => { const z = zlib.deflateSync(Buffer.from(body));
+    return {dict:`<</Length ${z.length} /Filter /FlateDecode>>`, data:z}; };
+  const objs = [
+    `<</Type /Catalog /Pages 2 0 R>>`,
+    `<</Type /Pages /Kids [3 0 R] /Count 1>>`,
+    `<</Type /Page /Parent 2 0 R /Resources <</Font <</F5 5 0 R>>>> /Contents 4 0 R>>`,
+    stream(content),
+    `<</Type /Font /Subtype /Type0 /Encoding /Identity-H /ToUnicode 6 0 R>>`,
+    stream(cmap),
+  ];
+  let pdf = '%PDF-1.4\n'; const chunks=[Buffer.from(pdf)];
+  objs.forEach((o,i)=>{ chunks.push(Buffer.from(`${i+1} 0 obj\n`));
+    if (typeof o==='string') chunks.push(Buffer.from(o+'\n'));
+    else { chunks.push(Buffer.from(o.dict+'\nstream\n')); chunks.push(o.data); chunks.push(Buffer.from('\nendstream\n')); }
+    chunks.push(Buffer.from('endobj\n')); });
+  const cidText = await api.pdfExtractText(new Uint8Array(Buffer.concat(chunks)));
+  ok('CID hex Tj + ToUnicode extracted readable', /Malware is malicious software/.test(cidText) && /Phishing is/.test(cidText));
+  ok('CID PDF readability high', api.notesReadability(cidText) > 0.9);
+  ok('CID PDF -> Cyber MCQs', api.makeMcqs(cidText,20).questions.length >= 2);
+  ok('garbled binary readability low', api.notesReadability('eÑtd`àú=|±Y,~&ÖHËhÚàÈd-kdQÖ3FÚŽjÑNÖ¼') < 0.75);
+
+  /* paste flow: plain definitions pasted into textbox */
+  const paste = 'Photosynthesis is the process by which green plants make food using sunlight.\n' +
+    'Chlorophyll: the green pigment in leaves that absorbs sunlight.\n' +
+    'Mitochondria is the organelle that releases energy from glucose.\n' +
+    'DNA is the molecule that stores genetic instructions.';
+  ok('paste text generates MCQs', api.makeMcqs(paste,20).questions.length >= 3);
+  ok('paste auto-extract wired', html.includes("addEventListener('paste'"));
+  ok('mobile import buttons full width', /\.import-row\{flex-direction:column/.test(html));
+
+  /* Abyaan's real PDF regression — local only, never committed/published */
+  const realPdf = require('path').join(process.env.HOME||'', 'workspace/user/files/DOC-20261231-WA0000_1_lxad.pdf');
+  if (fs.existsSync(realPdf)) {
+    const t = await api.pdfExtractText(new Uint8Array(fs.readFileSync(realPdf)));
+    const r = api.makeMcqs(t, 20);
+    ok('real PDF readable text >5000 chars', t.length > 5000 && api.notesReadability(t) > 0.9);
+    ok('real PDF classified Cyber Security', r.category.name === 'Cyber Security');
+    ok('real PDF generates >=10 MCQs', r.questions.length >= 10);
+    console.log('  real PDF:', t.length, 'chars,', r.category.name, r.category.confidence+'%,', r.questions.length, 'MCQs');
+  } else console.log('  (real PDF fixture not present, skipped)');
+
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+})();
