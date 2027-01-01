@@ -117,7 +117,7 @@ ok('clamp works', clamp(5, 0, 3) === 3 && clamp(-1, 0, 3) === 0);
 
 /* offline / safety surface */
 ok('no external http(s) resources', !/(src|href)\s*=\s*"https?:/i.test(html));
-ok('no fetch/XHR', !/fetch\(|XMLHttpRequest/.test(html));
+ok('fetch only BYO-key AI endpoints', (html.match(/await fetch\(/g)||[]).length===2 && !/XMLHttpRequest/.test(html));
 ok('honest credit present', html.includes('Built by Abyaan Basit with AI assistance while learning'));
 ok('no API key shaped strings', !/sk-[A-Za-z0-9]{16,}|api[_-]?key\s*[:=]/i.test(html));
 

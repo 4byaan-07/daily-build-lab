@@ -307,6 +307,33 @@ footer{position:relative;z-index:2;text-align:center;padding:8px 18px;margin:0 a
     text-shadow:0 1px 16px rgba(255,246,233,.95)}
   .dock .hint{display:none}
 }
+
+/* ---- notes import (premium feature) ---- */
+.import-card{background:rgba(255,255,255,.82);border:1px solid rgba(255,255,255,.9);border-radius:24px;
+ padding:18px;box-shadow:inset 0 1px 0 #fff,0 16px 40px rgba(18,59,109,.14);backdrop-filter:blur(10px)}
+.import-card h3{margin:0 0 6px;color:var(--blue);font-size:1.15rem}
+.import-card p{margin:0 0 12px;color:var(--muted);line-height:1.45;font-size:.92rem}
+.dropzone{border:2px dashed #9fc3e8;border-radius:18px;padding:18px;text-align:center;background:#f4f9ff;cursor:pointer;min-height:64px}
+.dropzone.drag{border-color:#2e8b57;background:#eaf7ee}
+.dropzone b{color:var(--blue)}
+.import-card textarea{width:100%;min-height:110px;border:1.5px solid #cfe2f5;border-radius:14px;padding:12px;
+ font:inherit;font-size:.92rem;resize:vertical;background:#fff;color:#223}
+.import-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
+.import-row .btn{min-height:46px}
+.import-row input[type=text],.import-row input[type=password],.import-row select{min-height:46px;border:1.5px solid #cfe2f5;
+ border-radius:12px;padding:0 12px;font:inherit;background:#fff}
+.cat-badge{display:inline-block;background:#123b6d;color:#fff;border-radius:999px;padding:6px 12px;font-weight:800;font-size:.85rem}
+.import-status{font-size:.9rem;color:var(--muted)}
+.preview-list{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.preview-list li{background:#fff;border:1px solid #e2eefb;border-radius:14px;padding:12px 14px;font-size:.92rem;line-height:1.45}
+.preview-list .ans{color:#1e7a45;font-weight:800}
+.preview-list label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.preview-list input{width:20px;height:20px;flex:none;margin-top:2px}
+.import-card details{margin-top:14px;background:#f7fbff;border:1px solid #e2eefb;border-radius:14px;padding:12px 14px}
+.import-card summary{cursor:pointer;font-weight:800;color:var(--blue);min-height:40px;display:flex;align-items:center}
+.privacy-note{font-size:.82rem!important;margin-top:10px!important}
+@media (max-width:640px){.import-card{padding:16px;border-radius:22px}.import-row .btn{flex:1}
+ .import-row input[type=text]{flex:1 1 100%}}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
 }
@@ -364,6 +391,49 @@ body.shot *,body.shot *::before,body.shot *::after{animation:none!important;tran
         <p>The whole deck, 3 hearts. How deep into the garden can you get?</p></button>
       <button class="mode" data-mode="calm" aria-pressed="false"><b>🍃 Calm Review</b>
         <p>No timer, 10 questions. Missed ones return until they bloom.</p></button>
+    </div>
+
+    <div class="section-label">3 · Import your notes ✨ premium</div>
+    <div class="import-card" id="import-card">
+      <h3>Turn subject notes into an exam deck</h3>
+      <p>Upload or paste your notes. Recall Garden identifies the subject, extracts
+        MCQs with quality checks, and saves a playable deck — <b>on this device only</b>.</p>
+      <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Upload notes file">
+        <b>📎 Drop notes here or tap to upload</b><br>
+        <span class="import-status">.txt · .md · .pdf (text) · photo of notes (OCR if your browser supports it)</span>
+      </div>
+      <input type="file" id="notes-file" hidden accept=".txt,.md,.markdown,.pdf,image/*">
+      <div style="height:12px"></div>
+      <textarea id="notes-text" placeholder="…or paste your subject notes here. Definitions work best, e.g. “Photosynthesis is the process by which plants make food using sunlight.”"></textarea>
+      <div class="import-row">
+        <button class="btn" id="btn-extract" type="button">✨ Identify subject + extract MCQs</button>
+        <button class="btn ghost" id="btn-sample" type="button">Try sample notes</button>
+        <span class="cat-badge" id="cat-badge" hidden></span>
+        <span class="import-status" id="import-status" aria-live="polite"></span>
+      </div>
+      <ul class="preview-list" id="preview-list"></ul>
+      <div class="import-row" id="save-row" hidden>
+        <input type="text" id="deck-name" maxlength="42" aria-label="Deck name" placeholder="Deck name">
+        <button class="btn" id="btn-save-play" type="button">🌻 Save deck + play</button>
+        <button class="btn ghost" id="btn-save-only" type="button">Save only</button>
+      </div>
+      <details>
+        <summary>🤖 Optional: enhance with your own AI key (BYO-key)</summary>
+        <p class="privacy-note">No key is built into this game and nothing is sent anywhere by default.
+          If you add <b>your own</b> Gemini or OpenAI key and tap enhance, only the notes text above is
+          sent to that provider. The key stays in this tab's memory — it is never saved to storage.</p>
+        <div class="import-row">
+          <select id="ai-provider" aria-label="AI provider">
+            <option value="gemini">Gemini</option><option value="openai">OpenAI</option>
+          </select>
+          <input type="text" id="ai-model" value="gemini-2.0-flash" aria-label="Model name" style="max-width:180px">
+          <input type="password" id="ai-key" placeholder="Your API key" autocomplete="off" aria-label="Your API key">
+          <button class="btn ghost" id="btn-ai" type="button">Enhance MCQs with AI</button>
+        </div>
+      </details>
+      <p class="privacy-note">🔒 Privacy: notes, decks and progress live in this browser's local storage.
+        Delete a saved deck anytime from its card's deck list below after saving.</p>
+      <div class="import-row" id="custom-deck-row"></div>
     </div>
   </section>
 
@@ -571,6 +641,129 @@ function runSummary(run){
           bestStreak:run.bestStreak, xp:run.xp, missed:run.missed.slice(), grade:grade};
 }
 function masteryAfter(prevBest, accuracy){ return Math.max(prevBest||0, accuracy); }
+
+/* ---------- notes import: classify + extract MCQs (pure, testable) ---------- */
+var SUBJECTS = [
+ {name:'Cyber Security', icon:'🛡️', colour:'#0e7c86', soft:'#e0f5f7', words:['malware','phishing','encryption','firewall','vulnerability','password','cyber','hacker','ransomware','authentication','network security','threat']},
+ {name:'Computer Science', icon:'💻', colour:'#7c4dbd', soft:'#f1eaff', words:['algorithm','variable','function','database','binary','compiler','operating system','programming','array','loop','cpu','software','data structure']},
+ {name:'Mathematics', icon:'🧮', colour:'#1d5fa8', soft:'#eaf4ff', words:['equation','derivative','integral','triangle','algebra','geometry','probability','theorem','fraction','matrix','calculus','angle']},
+ {name:'Biology', icon:'🌿', colour:'#2e8b57', soft:'#e7f6ec', words:['cell','photosynthesis','organism','dna','protein','enzyme','species','ecosystem','chlorophyll','mitochondria','evolution','bacteria']},
+ {name:'Chemistry', icon:'🧪', colour:'#b97a08', soft:'#fff1d6', words:['atom','molecule','acid','reaction','element','compound','electron','periodic','oxidation','solution','chemical']},
+ {name:'Physics', icon:'⚛️', colour:'#3457d5', soft:'#e8ecff', words:['force','velocity','acceleration','energy','momentum','gravity','circuit','voltage','wave','friction','newton']},
+ {name:'English', icon:'📖', colour:'#c2185b', soft:'#ffe7f1', words:['grammar','verb','noun','adjective','sentence','vocabulary','synonym','paragraph','tense','pronoun']},
+ {name:'History', icon:'🏛️', colour:'#8d6e63', soft:'#f3ece8', words:['empire','war','century','kingdom','revolution','ancient','treaty','dynasty','colonial']},
+ {name:'Geography', icon:'🌍', colour:'#00897b', soft:'#e0f2f1', words:['continent','ocean','climate','river','mountain','latitude','population','capital','desert','monsoon']},
+ {name:'Business', icon:'📈', colour:'#ef6c00', soft:'#fff0e0', words:['market','profit','customer','marketing','revenue','brand','sales','business','investment','entrepreneur']}
+];
+function escapeHtml(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function classifyNotes(text){
+  var low = ' ' + String(text||'').toLowerCase() + ' ', best = null, scores = [];
+  SUBJECTS.forEach(function(sub){
+    var score = 0;
+    sub.words.forEach(function(w){
+      var i = low.indexOf(w); while (i !== -1){ score++; i = low.indexOf(w, i + w.length); }
+    });
+    scores.push({name:sub.name, score:score});
+    if (!best || score > best.score) best = {name:sub.name, icon:sub.icon, colour:sub.colour, soft:sub.soft, score:score};
+  });
+  var total = scores.reduce(function(a,b){ return a+b.score; },0);
+  if (!best || best.score === 0)
+    return {name:'General Studies', icon:'📚', colour:'#1d5fa8', soft:'#eaf4ff', score:0, confidence:0};
+  best.confidence = Math.round(best.score / Math.max(total,1) * 100);
+  return best;
+}
+function cleanTerm(t){ return String(t||'').replace(/^\s*(?:[-*•]\s+|\d+[.)]\s+)/,'').replace(/\s+/g,' ').trim().replace(/[.:;]+$/,''); }
+function extractFacts(text){
+  var facts = [], seen = {};
+  function add(term, def, source){
+    term = cleanTerm(term); def = cleanTerm(def);
+    if (term.length < 2 || term.length > 60 || def.length < 12 || def.length > 220) return;
+    if (/^(it|this|that|they|he|she|we|the|a|an)$/i.test(term)) return;
+    if (/\b(is|are|was|were|means)\b/i.test(term)) return;
+    var k = term.toLowerCase(); if (seen[k]) return;
+    var dk = def.toLowerCase().slice(0,60); if (seen['d:'+dk]) return; seen[k]=1; seen['d:'+dk]=1;
+    facts.push({term:term, def:def, source:source || (term + ' — ' + def)});
+  }
+  String(text||'').split(/\n+/).forEach(function(line){
+    var m;
+    if ((m = line.match(/^\s*(?:[-*•]\s*)?([A-Z][A-Za-z0-9 ()\/-]{1,50}?)\s*[:–—-]\s*(.{12,220})$/))) add(m[1], m[2], line.trim());
+    else if ((m = line.match(/^\s*(?:[-*•]\s*)?([A-Z][A-Za-z0-9 ()\/-]{1,50}?)\s+(?:is|are|means|refers to|is defined as)\s+(.{12,220})$/i)))
+      add(m[1], m[2].replace(/\.$/,''), line.trim());
+  });
+  /* definitions inside paragraphs */
+  String(text||'').replace(/\s+/g,' ').split(/(?<=[.!?])\s+/).forEach(function(sent){
+    var m = sent.match(/^([A-Z][A-Za-z0-9 ()\/-]{1,50}?)\s+(?:is|are|means|refers to)\s+(.{12,200})\.?$/);
+    if (m) add(m[1], m[2], sent.trim());
+  });
+  return facts;
+}
+function parseExistingMcqs(text){
+  var out = [], blocks = String(text||'').split(/\n(?=\s*(?:Q\d*[:.)]|Question\s*\d+[:.)]))/i);
+  blocks.forEach(function(b){
+    var qm = b.match(/(?:Q\d*[:.)]|Question\s*\d+[:.)])\s*(.+)/i); if (!qm) return;
+    var opts = [], re = /^\s*([A-D])[).]\s*(.+)$/gim, m;
+    while ((m = re.exec(b))) opts['ABCD'.indexOf(m[1].toUpperCase())] = cleanTerm(m[2]);
+    var am = b.match(/answer\s*[:\-]?\s*([A-D])/i);
+    if (opts.filter(Boolean).length === 4 && am)
+      out.push({q:cleanTerm(qm[1]), o:opts, a:'ABCD'.indexOf(am[1].toUpperCase()),
+        d:'Medium', e:'From your notes: the marked answer is ' + am[1].toUpperCase() + '.'});
+  });
+  return out;
+}
+function validateMcq(q){
+  if (!q || typeof q.q !== 'string' || q.q.trim().length < 8 || q.q.length > 300) return 'question length';
+  if (!Array.isArray(q.o) || q.o.length !== 4) return 'needs 4 options';
+  var norm = q.o.map(function(o){ return String(o).trim().toLowerCase(); });
+  if (norm.some(function(o){ return !o || o.length > 160; })) return 'option length';
+  if (new Set(norm).size !== 4) return 'duplicate options';
+  if (!(q.a >= 0 && q.a < 4)) return 'answer index';
+  if (norm[q.a] && q.q.toLowerCase().indexOf(norm[q.a]) !== -1 && norm[q.a].length > 3) return 'answer leaked in question';
+  return null;
+}
+var DISTRACTOR_POOL = ['None of the above','All of the above','It cannot be determined','A type of measurement',
+  'A historical event','A chemical element','A programming language','A geographical region'];
+function makeMcqs(text, maxQ){
+  maxQ = maxQ || 20;
+  var cat = classifyNotes(text), facts = extractFacts(text), questions = [], rejected = 0;
+  parseExistingMcqs(text).forEach(function(q){
+    if (!validateMcq(q)) questions.push(q); else rejected++;
+  });
+  var hash = 0; for (var i=0;i<String(text).length;i++) hash = (hash*31 + String(text).charCodeAt(i)) >>> 0;
+  var rng = makeRng(hash || 7);
+  facts.forEach(function(fact, idx){
+    if (questions.length >= maxQ) return;
+    var others = shuffled(facts.filter(function(f){ return f.term !== fact.term; }), rng);
+    var type = idx % 3, q, correct, distractors;
+    if (type === 0){ q = 'Which term means: ' + fact.def + '?'; correct = fact.term;
+      distractors = others.map(function(f){ return f.term; }); }
+    else if (type === 1){ q = 'What is ' + fact.term + '?'; correct = fact.def;
+      distractors = others.map(function(f){ return f.def; }); }
+    else { q = 'Fill the blank: _____ — ' + fact.def + '.'; correct = fact.term;
+      distractors = others.map(function(f){ return f.term; }); }
+    distractors = distractors.filter(function(d,i2){ return d && d.toLowerCase() !== correct.toLowerCase()
+      && distractors.indexOf(d) === i2; }).slice(0,3);
+    var pool = shuffled(DISTRACTOR_POOL, rng);
+    while (distractors.length < 3 && pool.length) distractors.push(pool.pop());
+    var opts = shuffled([correct].concat(distractors), rng);
+    var mcq = {q:q, o:opts, a:opts.indexOf(correct),
+      d: fact.def.length > 90 ? 'Hard' : fact.def.length > 55 ? 'Medium' : 'Easy',
+      e:'From your notes: ' + fact.source};
+    if (!validateMcq(mcq) && !questions.some(function(x){ return x.q === mcq.q; })) questions.push(mcq);
+    else rejected++;
+  });
+  return {category:cat, facts:facts.length, questions:questions.slice(0,maxQ), rejected:rejected};
+}
+function pdfTextFromRaw(raw){
+  var out = [], re = /(\((?:\\.|[^()\\])*\))\s*(?:Tj|'|\")|\[((?:\\.|[^\]])*)\]\s*TJ/g, m;
+  function unesc(t){ return t.replace(/\\([()\\])/g,'$1').replace(/\\n/g,'\n').replace(/\\r/g,' '); }
+  while ((m = re.exec(String(raw||'')))){
+    if (m[1] != null) out.push(unesc(m[1].slice(1,-1)));
+    else if (m[2]){ var parts = m[2].match(/\((?:\\.|[^()\\])*\)/g) || [];
+      out.push(parts.map(function(x){ return unesc(x.slice(1,-1)); }).join('')); }
+  }
+  return out.join('\n').replace(/[ \t]{2,}/g,' ').trim();
+}
 /*CORE-END*/
 
 (function(){
@@ -581,6 +774,11 @@ function masteryAfter(prevBest, accuracy){ return Math.max(prevBest||0, accuracy
     get:function(k,d){ try{ var v = localStorage.getItem('recall-garden:'+k); return v===null?d:JSON.parse(v); }catch(e){ return d; } },
     set:function(k,v){ try{ localStorage.setItem('recall-garden:'+k, JSON.stringify(v)); }catch(e){} }
   };
+  var customDecks = store.get('customDecks', []);
+  if (Array.isArray(customDecks)) customDecks.forEach(function(d){
+    if (d && d.id && Array.isArray(d.questions) && d.questions.length && !DECKS.some(function(x){return x.id===d.id;}))
+      DECKS.push(d);
+  });
   var state = {
     deckId: store.get('deck','logic'), modeId:'run', run:null, timer:null, secondsLeft:0,
     sound: store.get('sound',true), motion: store.get('motion',true),
@@ -757,8 +955,8 @@ function masteryAfter(prevBest, accuracy){ return Math.max(prevBest||0, accuracy
       var best = state.mastery[d.id]||0;
       return '<button class="deck" data-deck="'+d.id+'" aria-pressed="'+(d.id===state.deckId)+'" '+
         'style="--deck:'+d.colour+';--deck-soft:'+d.soft+'">'
-        + '<div class="icon" aria-hidden="true">'+d.icon+'</div><h3>'+d.name+'</h3><p>'+d.blurb+'</p>'
-        + '<div class="meta">12 questions'+(best?' · best '+best+'%':'')+'</div>'
+        + '<div class="icon" aria-hidden="true">'+escapeHtml(d.icon)+'</div><h3>'+escapeHtml(d.name)+'</h3><p>'+escapeHtml(d.blurb)+'</p>'
+        + '<div class="meta">'+d.questions.length+' questions'+(best?' · best '+best+'%':'')+'</div>'
         + '<div class="mastery" aria-hidden="true"><i style="width:'+best+'%"></i></div></button>';
     }).join('');
     Array.prototype.forEach.call(document.querySelectorAll('.deck'), function(el){
@@ -823,7 +1021,7 @@ function masteryAfter(prevBest, accuracy){ return Math.max(prevBest||0, accuracy
     $('progress-fill').style.width = pct + '%';
     $('progress-wrap').setAttribute('aria-valuenow', String(pct));
     $('answers').innerHTML = q.o.map(function(opt,i){
-      return '<button class="answer" data-i="'+i+'"><span class="key">'+'ABCD'[i]+'</span><span>'+opt+'</span></button>';
+      return '<button class="answer" data-i="'+i+'"><span class="key">'+'ABCD'[i]+'</span><span>'+escapeHtml(opt)+'</span></button>';
     }).join('');
     Array.prototype.forEach.call(document.querySelectorAll('.answer'), function(el){
       el.addEventListener('click', function(){ sndClick(); choose(parseInt(el.getAttribute('data-i'),10)); });
@@ -871,7 +1069,7 @@ function masteryAfter(prevBest, accuracy){ return Math.max(prevBest||0, accuracy
     ex.innerHTML = '<b>' + (res.right
         ? '🌸 Bloom! +' + res.gained + ' XP' + (run.streak>=3 ? ' · streak ×' + run.streak : '')
         : (i===-1 ? '⏰ Time ran out — this seed will return.' : '🌱 Not yet — this seed will return in a few questions.'))
-      + '</b>' + q.e;
+      + '</b>' + escapeHtml(q.e);
     if (res.right) sndRight(run.streak); else if (i===-1) sndTimeout(); else sndWrong();
     $('streak-now').textContent = run.streak;
     $('xp-run').textContent = run.xp;
@@ -905,7 +1103,7 @@ function masteryAfter(prevBest, accuracy){ return Math.max(prevBest||0, accuracy
     review.hidden = !sum.missed.length;
     $('review-list').innerHTML = sum.missed.map(function(qi){
       var q = deck.questions[qi];
-      return '<li>' + q.q + '<br><span class="ans">✓ ' + q.o[q.a] + '</span> — ' + q.e + '</li>';
+      return '<li>' + escapeHtml(q.q) + '<br><span class="ans">✓ ' + escapeHtml(q.o[q.a]) + '</span> — ' + escapeHtml(q.e) + '</li>';
     }).join('');
     var g = []; for (var i=0;i<run.total;i++) g.push(i < sum.correct ? .8 + (i%3)*.1 : .12);
     drawGarden(g);
@@ -915,6 +1113,175 @@ function masteryAfter(prevBest, accuracy){ return Math.max(prevBest||0, accuracy
     $('xp-total').textContent = state.xpTotal;
     $('best-streak').textContent = state.bestStreak;
   }
+
+
+  /* ---------- notes import UI ---------- */
+  var SAMPLE_NOTES = [
+    'Photosynthesis is the process by which green plants make food using sunlight, water and carbon dioxide.',
+    'Chlorophyll is the green pigment in leaves that absorbs sunlight for photosynthesis.',
+    'Mitochondria: the organelle that releases energy from glucose during respiration.',
+    'Respiration is the process of breaking down glucose to release energy in cells.',
+    'An enzyme is a protein that speeds up chemical reactions without being used up.',
+    'DNA: the molecule that stores genetic instructions for building and running an organism.',
+    'A cell is the smallest structural and functional unit of a living organism.',
+    'The nucleus is the organelle that controls cell activities and contains DNA.',
+    'Osmosis is the movement of water molecules from a dilute solution to a concentrated solution through a partially permeable membrane.',
+    'An ecosystem is a community of living organisms interacting with their physical environment.',
+    'Bacteria are single-celled microorganisms without a nucleus.',
+    'Evolution is the gradual change in inherited characteristics of populations over generations.'
+  ].join('\n');
+  var importState = {questions:[], category:null};
+  function setImportStatus(t){ $('import-status').textContent = t || ''; }
+  function renderPreview(){
+    $('preview-list').innerHTML = importState.questions.map(function(q,i){
+      return '<li><label><input type="checkbox" class="keep-q" data-i="'+i+'" checked><span><b>'+(i+1)+'.</b> '
+        + escapeHtml(q.q) + '<br><span class="ans">✓ ' + escapeHtml(q.o[q.a]) + '</span>'
+        + ' <span class="import-status">(' + escapeHtml(q.d) + ')</span></span></label></li>';
+    }).join('');
+    $('save-row').hidden = !importState.questions.length;
+  }
+  function extractFromNotes(){
+    var text = $('notes-text').value.trim();
+    if (text.length < 80){ setImportStatus('Notes bohat short hain — thora aur text paste karo (kam az kam kuch definitions).'); return; }
+    var res = makeMcqs(text, 20);
+    importState.questions = res.questions; importState.category = res.category;
+    var badge = $('cat-badge'); badge.hidden = false;
+    badge.textContent = res.category.icon + ' ' + res.category.name
+      + (res.category.confidence ? ' · ' + res.category.confidence + '% match' : '');
+    $('deck-name').value = res.category.name + ' — My Notes';
+    renderPreview();
+    setImportStatus(res.questions.length
+      ? res.questions.length + ' MCQs ready (' + res.facts + ' facts found'
+        + (res.rejected ? ', ' + res.rejected + ' low-quality rejected' : '') + '). Untick any you dislike, then save.'
+      : 'MCQs nahi banay — definitions is style mein likho: “Term is …” ya “Term: …”.');
+    sndSelect();
+  }
+  function renderCustomDeckRow(){
+    var mine = DECKS.filter(function(d){ return String(d.id).indexOf('custom-') === 0; });
+    $('custom-deck-row').innerHTML = mine.map(function(d){
+      return '<span class="chip">' + escapeHtml(d.icon) + ' ' + escapeHtml(d.name)
+        + ' <button class="iconbtn" data-del="' + escapeHtml(d.id) + '" aria-label="Delete deck" style="min-height:40px">🗑</button></span>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-del]'), function(el){
+      el.addEventListener('click', function(){
+        var id = el.getAttribute('data-del');
+        customDecks = customDecks.filter(function(d){ return d.id !== id; });
+        store.set('customDecks', customDecks);
+        var i = DECKS.findIndex(function(d){ return d.id === id; }); if (i >= 0) DECKS.splice(i,1);
+        if (state.deckId === id){ state.deckId = 'logic'; store.set('deck','logic'); }
+        renderDecks(); renderCustomDeckRow(); updateHint(); setImportStatus('Deck delete ho gaya.');
+      });
+    });
+  }
+  function saveImportedDeck(play){
+    var keep = Array.prototype.filter.call(document.querySelectorAll('.keep-q'), function(c){ return c.checked; })
+      .map(function(c){ return importState.questions[parseInt(c.getAttribute('data-i'),10)]; }).filter(Boolean);
+    if (keep.length < 3){ setImportStatus('Kam az kam 3 MCQs select karo deck banane ke liye.'); return; }
+    var cat = importState.category || classifyNotes($('notes-text').value);
+    var deck = {id:'custom-' + Date.now(), name:($('deck-name').value.trim() || cat.name + ' — My Notes').slice(0,42),
+      icon:cat.icon, colour:cat.colour, soft:cat.soft,
+      blurb:'Imported from your ' + cat.name + ' notes · saved on this device.', questions:keep.slice(0,60)};
+    customDecks = customDecks.concat([deck]).slice(-10);
+    store.set('customDecks', customDecks); DECKS.push(deck);
+    state.deckId = deck.id; store.set('deck', deck.id);
+    renderDecks(); renderCustomDeckRow(); updateHint();
+    setImportStatus('✅ Deck save ho gaya: ' + deck.name + ' (' + deck.questions.length + ' MCQs).');
+    sndBloom();
+    if (play){ state.modeId = keep.length >= 10 ? 'run' : 'calm'; startRun(); }
+  }
+  async function pdfToText(file){
+    var buf = new Uint8Array(await file.arrayBuffer());
+    var raw = new TextDecoder('latin1').decode(buf);
+    var texts = [pdfTextFromRaw(raw)];
+    /* try inflating FlateDecode streams */
+    var streamRe = /stream\r?\n/g, m;
+    while ((m = streamRe.exec(raw))){
+      var start = m.index + m[0].length, end = raw.indexOf('endstream', start);
+      if (end === -1) break;
+      var bytes = buf.slice(start, end);
+      for (var fmt of ['deflate','deflate-raw']){
+        try{
+          var ds = new DecompressionStream(fmt);
+          var out = await new Response(new Blob([bytes]).stream().pipeThrough(ds)).text();
+          texts.push(pdfTextFromRaw(out)); break;
+        }catch(e){}
+      }
+    }
+    return texts.join('\n').trim();
+  }
+  async function handleNotesFile(file){
+    if (!file) return;
+    setImportStatus('Reading ' + file.name + ' …');
+    try{
+      if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf'){
+        var t = await pdfToText(file);
+        if (t.length < 40){ setImportStatus('Is PDF se text nahi mila (scanned PDF lagta hai) — photo upload ya text paste karo.'); return; }
+        $('notes-text').value = t.slice(0, 60000); extractFromNotes();
+      } else if (/^image\//.test(file.type)){
+        if ('TextDetector' in window){
+          var bmp = await createImageBitmap(file);
+          var found = await new window.TextDetector().detect(bmp);
+          var txt = found.map(function(x){ return x.rawValue; }).join('\n');
+          if (txt.length < 40){ setImportStatus('Photo se text clear nahi mila — notes paste kar do ya BYO-key AI use karo.'); return; }
+          $('notes-text').value = txt; extractFromNotes();
+        } else setImportStatus('Is browser mein offline OCR nahi hai. Photo ka text paste karo, ya neeche apni AI key se enhance karo.');
+      } else {
+        $('notes-text').value = (await file.text()).slice(0, 60000); extractFromNotes();
+      }
+    }catch(e){ setImportStatus('File read nahi ho saki: ' + e.message); }
+  }
+  $('btn-extract').addEventListener('click', extractFromNotes);
+  $('btn-sample').addEventListener('click', function(){ $('notes-text').value = SAMPLE_NOTES; extractFromNotes(); });
+  $('btn-save-play').addEventListener('click', function(){ saveImportedDeck(true); });
+  $('btn-save-only').addEventListener('click', function(){ saveImportedDeck(false); });
+  $('notes-file').addEventListener('change', function(ev){ handleNotesFile(ev.target.files[0]); });
+  var dz = $('dropzone');
+  dz.addEventListener('click', function(){ $('notes-file').click(); });
+  dz.addEventListener('keydown', function(ev){ if (ev.key === 'Enter' || ev.key === ' ') $('notes-file').click(); });
+  ['dragover','dragenter'].forEach(function(e){ dz.addEventListener(e, function(ev){ ev.preventDefault(); dz.classList.add('drag'); }); });
+  ['dragleave','drop'].forEach(function(e){ dz.addEventListener(e, function(ev){ ev.preventDefault(); dz.classList.remove('drag'); }); });
+  dz.addEventListener('drop', function(ev){ handleNotesFile(ev.dataTransfer.files[0]); });
+  $('ai-provider').addEventListener('change', function(){
+    $('ai-model').value = this.value === 'gemini' ? 'gemini-2.0-flash' : 'gpt-4o-mini';
+  });
+  $('btn-ai').addEventListener('click', async function(){
+    var key = $('ai-key').value.trim(), text = $('notes-text').value.trim();
+    if (!key){ setImportStatus('Pehle apni API key dalo (sirf is tab ki memory mein rahegi).'); return; }
+    if (text.length < 80){ setImportStatus('Pehle notes paste/upload karo.'); return; }
+    setImportStatus('AI se MCQs ban rahe hain…');
+    var prompt = 'From these study notes, create up to 15 high-quality MCQs. Reply ONLY with a JSON array: '
+      + '[{"q":"...","o":["...","...","...","..."],"a":0,"d":"Easy|Medium|Hard","e":"one-line explanation from the notes"}]. '
+      + 'Exactly 4 unique options each, correct index in "a", do not leak the answer in the question.\n\nNOTES:\n' + text.slice(0,12000);
+    try{
+      var ctrl = new AbortController(), timer = setTimeout(function(){ ctrl.abort(); }, 45000), reply = '';
+      if ($('ai-provider').value === 'gemini'){
+        var r1 = await fetch('https://generativelanguage.googleapis.com/v1beta/models/'
+          + encodeURIComponent($('ai-model').value.trim()) + ':generateContent',
+          {method:'POST', signal:ctrl.signal, headers:{'Content-Type':'application/json','x-goog-api-key':key},
+           body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
+        var j1 = await r1.json();
+        if (!r1.ok) throw new Error((j1.error && j1.error.message) || ('HTTP ' + r1.status));
+        reply = j1.candidates[0].content.parts.map(function(x){ return x.text || ''; }).join('');
+      } else {
+        var r2 = await fetch('https://api.openai.com/v1/chat/completions',
+          {method:'POST', signal:ctrl.signal, headers:{'Content-Type':'application/json','Authorization':'Bearer ' + key},
+           body:JSON.stringify({model:$('ai-model').value.trim(), messages:[{role:'user',content:prompt}]})});
+        var j2 = await r2.json();
+        if (!r2.ok) throw new Error((j2.error && j2.error.message) || ('HTTP ' + r2.status));
+        reply = j2.choices[0].message.content;
+      }
+      clearTimeout(timer);
+      var arr = JSON.parse(reply.replace(/```json|```/g,'').trim());
+      var good = (Array.isArray(arr) ? arr : []).filter(function(q){ return !validateMcq(q); }).slice(0,20);
+      if (good.length < 3) throw new Error('AI output quality check pass nahi hua, local MCQs hi rakhe hain.');
+      importState.questions = good; importState.category = classifyNotes(text);
+      var badge = $('cat-badge'); badge.hidden = false;
+      badge.textContent = importState.category.icon + ' ' + importState.category.name + ' · AI enhanced';
+      if (!$('deck-name').value) $('deck-name').value = importState.category.name + ' — My Notes';
+      renderPreview(); setImportStatus('🤖 AI MCQs ready: ' + good.length + ' (quality-checked). Save karke khelo.');
+    }catch(e){ setImportStatus('AI enhance nahi hua (' + e.message + ') — local MCQs phir bhi available hain.'); }
+  });
+  renderCustomDeckRow();
 
   /* ---------- dock + keys ---------- */
   /* premium micro-interaction: gentle haptic tap (mobile, guarded) */
@@ -983,12 +1350,18 @@ function masteryAfter(prevBest, accuracy){ return Math.max(prevBest||0, accuracy
     function check(name, cond){ log.push((cond?'ok ':'FAIL ') + name); if(!cond) errors++; }
     try{
       check('menu visible', !$('screen-menu').hidden);
-      check('5 decks rendered', document.querySelectorAll('.deck').length === 5);
+      check('decks rendered >=5', document.querySelectorAll('.deck').length >= 5);
       check('garden plants drawn (3D or fallback)',
         (window.RecallGarden3D && window.RecallGarden3D.plantCount === 10) ||
         $('garden').querySelectorAll('.plant').length === 10);
       check('10 varied flower species',
         !window.RecallGarden3D || new Set(window.RecallGarden3D.species).size === 10);
+      var imp = makeMcqs(SAMPLE_NOTES, 20);
+      check('import classifies Biology', imp.category.name === 'Biology');
+      check('import extracts >=8 MCQs', imp.questions.length >= 8);
+      check('import MCQs all valid', imp.questions.every(function(q){ return !validateMcq(q); }));
+      $('notes-text').value = SAMPLE_NOTES; extractFromNotes();
+      check('import preview rendered', document.querySelectorAll('.keep-q').length >= 8);
       state.modeId = 'run'; state.deckId = 'logic';
       startRun();
       var guard = 0, sawAgain = false;
@@ -1034,6 +1407,10 @@ function masteryAfter(prevBest, accuracy){ return Math.max(prevBest||0, accuracy
     document.title = 'AUTOTEST ' + (errors ? 'FAIL' : 'PASS');
   }
   /* screenshot helper: ?shot=quiz / ?shot=results jumps to a dressed state */
+  if (params.get('shot') === 'import'){
+    $('notes-text').value = SAMPLE_NOTES; extractFromNotes();
+    setTimeout(function(){ window.scrollTo(0, $('import-card').getBoundingClientRect().top + window.scrollY - 16); }, 900);
+  }
   if (params.get('shot') === 'quiz' || params.get('shot') === 'results'){
     state.deckId = 'logic'; state.modeId = 'run'; startRun();
     var item0 = currentItem(state.run), q0 = deckById('logic').questions[item0.qi];
