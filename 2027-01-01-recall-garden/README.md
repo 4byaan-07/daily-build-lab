@@ -6,7 +6,7 @@ something twice, spaced out, is how it actually sticks.
 
 **▶ Live:** https://recallgarden.vercel.app
 
-![Menu](screenshots/01-menu-desktop.svg)
+![Menu](screenshots/01-menu-desktop.png)
 
 ## Why it works this way
 
@@ -43,7 +43,7 @@ three well-supported learning ideas:
   whoosh, sparkle, bloom fanfare, wind + birdsong ambience — all synthesized
   live with WebAudio, no audio files).
 - **✨ Import your notes (premium)** — upload/paste subject notes (.txt/.md/
-  text-PDF/photo), the game identifies the subject, extracts quality-checked
+  text-PDF incl. Chrome/Skia CID-font PDFs/photo), the game identifies the subject, extracts quality-checked
   MCQs locally, and saves a playable exam deck on your device. Optional
   bring-your-own-key AI enhance (Gemini/OpenAI); no key is built in and notes
   never leave the device unless you explicitly use your own key.
@@ -51,10 +51,10 @@ three well-supported learning ideas:
 - **Offline by default, one file** — no accounts, no tracking, no embedded
   API keys. Just open `index.html`.
 
-![Quiz](screenshots/02-quiz-desktop.svg)
-![Results](screenshots/03-results-desktop.svg)
-![Mobile](screenshots/04-menu-mobile.svg)
-![Import notes](screenshots/06-import-desktop.svg)
+![Quiz](screenshots/02-quiz-desktop.png)
+![Results](screenshots/03-results-desktop.png)
+![Mobile](screenshots/04-menu-mobile.png)
+![Import notes](screenshots/06-import-desktop.png)
 
 ## How to run
 
@@ -77,7 +77,7 @@ All controls live in one bottom dock, so nothing overlaps the garden.
 
 ## Tech
 
-- Single self-contained `index.html` (~295 KB; Three.js + garden models gzip-embedded).
+- Single self-contained `index.html` (~252 KB; Three.js + garden models gzip-embedded).
 - Pure quiz core (decks, seeded shuffle, run state machine, spaced requeue,
   XP/scoring) separated from the UI and unit-tested in Node.
 - Procedural 3D garden (`garden3d.src.js`, rebuild with `python3 build.py`); WebAudio synth sounds (no audio files).
@@ -87,8 +87,8 @@ All controls live in one bottom dock, so nothing overlaps the garden.
 ## Tests
 
 ```bash
-node tests/test-recall-garden.js   # logic + 3D surface tests (89)
-node tests/test-notes-import.js    # notes import tests (22)
+node tests/test-recall-garden.js   # logic + 3D surface tests
+node tests/test-notes-import.js    # notes/PDF extraction + MCQ tests
 ```
 
 Plus an in-browser autotest (`index.html?autotest=1`) that plays a full run
