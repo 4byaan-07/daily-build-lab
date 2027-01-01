@@ -178,9 +178,9 @@ const deckA = { id: 'custom-1', name: 'Biology — My Notes', icon: '🧬', colo
 }
 
 /* ---- config / security surface ---- */
-ok('Supabase config configured (project URL + publishable/anon key pattern)',
-  /var SUPABASE_URL = 'https:\/\/[a-z0-9-]+\.supabase\.co';/.test(html)
-  && /var SUPABASE_ANON_KEY = '(sb_publishable_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_.-]+)';/.test(html));
+ok('Supabase config empty placeholders (guest mode only, Abyaan 2027-01-02: Google login only for Hackers Drawer)',
+  html.includes("var SUPABASE_URL = '';") && html.includes("var SUPABASE_ANON_KEY = '';")
+  && !/sb_publishable_[A-Za-z0-9_-]+/.test(html));
 ok('no service_role key anywhere', !/service_role\s*[:=]\s*['"][^'"]+/.test(html));
 ok('no Google client id / secret invented', !/apps\.googleusercontent\.com/.test(html));
 ok('Supabase CDN loads only via dynamic import when configured',
