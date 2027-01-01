@@ -1636,8 +1636,8 @@ function mergeProgress(local, cloud){
      public config, protected by Row Level Security. NEVER put the
      service_role key or any password in this file.
      Empty config = guest mode only, fully offline, nothing is sent anywhere. */
-  var SUPABASE_URL = '';
-  var SUPABASE_ANON_KEY = '';
+  var SUPABASE_URL = 'https://mzzynxdxoitfuwybphkc.supabase.co';
+  var SUPABASE_ANON_KEY = 'sb_publishable_uR1tKTzHC9EaNENU7pO7aA_lS7mPcDF';
   var supabaseConfigured = !!(/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(SUPABASE_URL)
     && typeof SUPABASE_ANON_KEY === 'string' && SUPABASE_ANON_KEY.length > 20);
   var BUILTIN_DECKS = DECKS.slice();
