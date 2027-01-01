@@ -117,7 +117,7 @@ ok('clamp works', clamp(5, 0, 3) === 3 && clamp(-1, 0, 3) === 0);
 
 /* offline / safety surface */
 ok('no external http(s) resources', !/(src|href)\s*=\s*"https?:/i.test(html));
-ok('fetch only BYO-key AI endpoints', (html.match(/await fetch\(/g)||[]).length===2 && !/XMLHttpRequest/.test(html));
+ok('fetch only BYO AI + keyless lookup endpoints', (html.match(/await fetch\(/g)||[]).length===4 && !/XMLHttpRequest/.test(html));
 ok('honest credit present', html.includes('Built by Abyaan Basit with AI assistance while learning'));
 ok('no API key shaped strings', !/sk-[A-Za-z0-9]{16,}|api[_-]?key\s*[:=]/i.test(html));
 
@@ -137,7 +137,7 @@ ok('uncapped rAF scheduled first in loop', /raf = requestAnimationFrame\(loop\);
 ok('refresh-rate aware budget (60/90/120/144)', /\[30,60,90,120,144,165,240\]/.test(gardenSrc) && /budgetMs/.test(gardenSrc));
 ok('delta-time frame-rate independent easing', /1 - Math\.exp\(-dt\*3\.2\)/.test(gardenSrc));
 ok('frozen static matrices + cached materials', /freezeStatic/.test(gardenSrc) && /matCache/.test(gardenSrc) && /allPlants/.test(gardenSrc));
-ok('shadow refresh deterministic by frame count', /shadowMap\.autoUpdate = false/.test(gardenSrc) && /frameNo % \(refreshHz > 90 \? 2 : 1\)/.test(gardenSrc));
+ok('shadow refresh deterministic by frame count', /shadowMap\.autoUpdate = false/.test(gardenSrc) && /frameNo % \(refreshHz > 90 \? 3 : refreshHz > 60 \? 2 : 1\)/.test(gardenSrc));
 ok('no per-frame concat allocation', !/plants\.concat\(bgFlowers\)\.forEach/.test(gardenSrc));
 ['sndClick','sndSelect','sndNext','sndStart','sndRight','sndWrong','sndTimeout','sndTick','sndBloom','startAmbient','sndBird']
   .forEach(n=>ok('sound present: '+n, html.includes('function '+n)));
@@ -154,11 +154,14 @@ ok('no external UI library added', !/<link[^>]+href=|src="https?:/i.test(html));
 
 /* flicker fix (2027-01-01 mobile) */
 ok('no desynchronized canvas (Android flicker)', !/desynchronized:true/.test(gardenSrc));
-ok('pixel ratio monotonic step-down with hysteresis', /slowScore >= 90/.test(gardenSrc) && /ratioChanges < 3/.test(gardenSrc) && !/pixelRatio \+/.test(gardenSrc));
+ok('pixel ratio monotonic step-down with hysteresis', /slowScore >= 40/.test(gardenSrc) && /ratioChanges < 4/.test(gardenSrc) && !/pixelRatio \+/.test(gardenSrc));
 ok('URL-bar height-only resize ignored + debounced', /Math\.abs\(h-cssH\) <= 140/.test(gardenSrc) && /setTimeout\(\(\)=>resize\(false\), 180\)/.test(gardenSrc));
 ok('refresh rate locks after sampling', /refreshLocked = true/.test(gardenSrc));
 ok('scene height stable 100svh', /\.scene\{[^}]*height:100svh/.test(html));
 ok('mobile backdrop blur lightened', !/blur\((1[246]|20)px\)/.test(html));
 
+ok('scroll pauses 3D render, resumes after idle', /scrollPaused/.test(gardenSrc) && /140/.test(gardenSrc));
+ok('modest hardware starts at lower pixel ratio', /modestHW/.test(gardenSrc) && /1\.25/.test(gardenSrc));
+ok('content-visibility for long lists', /content-visibility:auto/.test(html));
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
